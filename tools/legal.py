@@ -15,11 +15,8 @@ DATOS = {
     "nif": None,          # NIF / CIF
     "registro": None,     # Datos de inscripción en el Registro Mercantil (solo si es sociedad; poner "No aplica" si es autónomo)
     "hosting": None,      # Proveedor de alojamiento web (p. ej. GitHub Pages / el que se contrate el día del lanzamiento)
-    "domicilio": "Carrer de les Aigües del Llobregat, 115, interior, 08906 L'Hospitalet de Llobregat (Barcelona)",
-    "email": "info@ventareparacionpc.es",
-    "telefono": "622 22 97 95",
-    "web": "https://ventareparacionpc.es",
-    "marca": "VentaReparacionPC",
+    # domicilio, email, telefono, web y marca los rellena build.py con sus constantes (un solo sitio que cambiar)
+    "domicilio": None, "email": None, "telefono": None, "web": None, "marca": None,
 }
 ETIQUETAS = {
     "nombre": "nombre y apellidos o razón social del titular",

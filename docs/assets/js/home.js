@@ -244,10 +244,17 @@
         const dy = (title.getBoundingClientRect().top - row.getBoundingClientRect().top) / 2;
         rig.style.setProperty('--rig-dy', `${Math.max(0, Math.round(dy))}px`);
       };
-      fit();
-      window.addEventListener('resize', fit, { passive: true });
-      window.addEventListener('load', fit);
-      if (document.fonts?.ready) document.fonts.ready.then(fit);
+      // ResizeObserver mide tras la maquetación (sin recálculo forzado al cargar) y repite al cambiar el tamaño.
+      // --rig-dy solo mueve la caja con transform, así que no provoca nuevos cambios de tamaño (sin bucles).
+      if ('ResizeObserver' in window) {
+        const ro = new ResizeObserver(fit);
+        ro.observe(row);
+        ro.observe(title);
+      } else {
+        fit();
+        window.addEventListener('resize', fit, { passive: true });
+        window.addEventListener('load', fit);
+      }
     }
   }
 
@@ -264,7 +271,7 @@
           'Te explicamos las soluciones disponibles y el presupuesto sin compromiso antes de empezar.'
         ],
         topic: 'Reparación de PC',
-        wa: 'https://wa.me/34622229795?text=Hola%2C%20mi%20PC%20no%20enciende%20o%20da%20pantalla%20negra%20y%20quiero%20consultar%20cita.',
+        msg: 'Hola, mi PC no enciende o da pantalla negra y quiero consultar cita.',
         href: 'servicio/reparacion-pc.html',
         linkText: 'Ver servicio de reparación'
       },
@@ -276,7 +283,7 @@
           'Puesta a punto de drivers y Windows para recuperar temperaturas estables y menos ruido.'
         ],
         topic: 'Mantenimiento / limpieza',
-        wa: 'https://wa.me/34622229795?text=Hola%2C%20mi%20PC%20se%20calienta%20o%20hace%20ruido%20y%20quiero%20consultar%20para%20mantenimiento.',
+        msg: 'Hola, mi PC se calienta o hace ruido y quiero consultar para mantenimiento.',
         href: 'servicio/mantenimiento-pc-gaming.html',
         linkText: 'Ver servicio de mantenimiento'
       },
@@ -288,7 +295,7 @@
           'Confirmamos qué necesita tu equipo antes de hacer ninguna intervención.'
         ],
         topic: 'Reparación de PC',
-        wa: 'https://wa.me/34622229795?text=Hola%2C%20mi%20PC%20va%20lento%20o%20se%20bloquea%20y%20quiero%20pedir%20cita%20para%20revisarlo.',
+        msg: 'Hola, mi PC va lento o se bloquea y quiero pedir cita para revisarlo.',
         href: 'servicio/reparacion-pc.html',
         linkText: 'Ver servicio de reparación'
       },
@@ -300,7 +307,7 @@
           'Instalamos, configuramos y probamos el rendimiento final del equipo.'
         ],
         topic: 'Actualización de componentes',
-        wa: 'https://wa.me/34622229795?text=Hola%2C%20quiero%20actualizar%20componentes%20de%20mi%20PC%20y%20comprobar%20compatibilidad.',
+        msg: 'Hola, quiero actualizar componentes de mi PC y comprobar compatibilidad.',
         href: 'servicio/actualizacion-pc-gaming.html',
         linkText: 'Ver servicio de actualización'
       },
@@ -312,7 +319,7 @@
           'Tú mantienes el control en todo momento y puedes cerrar la sesión cuando quieras.'
         ],
         topic: 'Otra consulta',
-        wa: 'https://wa.me/34622229795?text=Hola%2C%20quiero%20consultar%20si%20mi%20incidencia%20se%20puede%20resolver%20por%20asistencia%20remota.',
+        msg: 'Hola, quiero consultar si mi incidencia se puede resolver por asistencia remota.',
         href: 'servicio/asistencia-remota.html',
         linkText: 'Ver asistencia remota'
       },
@@ -324,7 +331,7 @@
           'Te preparamos una propuesta personalizada sin compromiso al contactar.'
         ],
         topic: 'PC Gaming a medida',
-        wa: 'https://wa.me/34622229795?text=Hola%2C%20quiero%20pedir%20orientaci%C3%B3n%20para%20montar%20un%20PC%20Gaming%20a%20medida.',
+        msg: 'Hola, quiero pedir orientación para montar un PC Gaming a medida.',
         href: 'pc-gaming.html',
         linkText: 'Ver configuraciones de referencia'
       }
@@ -354,7 +361,7 @@
         ptsEl.replaceChildren(...listItems);
       }
       if (contactBtn) contactBtn.dataset.contactTopic = item.topic;
-      if (waLink) waLink.href = item.wa;
+      if (waLink && diagPanel.dataset.wa) waLink.href = `${diagPanel.dataset.wa}?text=${encodeURIComponent(item.msg)}`;
       if (moreLink) {
         moreLink.href = item.href;
         const textNode = Array.from(moreLink.childNodes).find((n) => n.nodeType === Node.TEXT_NODE);

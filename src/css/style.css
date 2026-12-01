@@ -550,6 +550,8 @@
     }
     .sub::before { content: ""; position: absolute; left: 0; right: 0; top: -9px; height: 9px; }
     .has-sub:hover > .sub, .has-sub:focus-within > .sub { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+    /* Escape cierra el submenú y deja el foco en su enlace (main.js) */
+    .has-sub.sub-dismissed > .sub { opacity: 0; visibility: hidden; transform: translateY(6px); transition-delay: 0s, 0s, .16s; }
     .nav > a:not(.btn), .nav > .has-sub > a {
       position: relative;
       display: inline-flex;

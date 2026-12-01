@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
 """Genera el sitio estático (HTML) de VRPC en docs/ (carpeta que publica GitHub Pages).
 Uso:  python tools/build.py
-Fuentes: src/css, src/templates, data/pcs.json y los textos de este script y de tools/legal.py.
-Lee las fichas de PC desde local/sitio-antiguo (solo local) la primera vez y deja
-los datos en data/pcs.json; después ya no hace falta 'local/'."""
+Fuentes: src/css, src/templates, data/pcs.json y los textos de este script y de tools/legal.py."""
 import html, json, re, shutil, struct, sys
 from pathlib import Path
 from urllib.parse import quote, urljoin
@@ -66,43 +64,9 @@ def negocio_ld():
 
 # ---------------------------------------------------------------- datos de PCs
 def load_pcs():
-    data = ROOT / "data" / "pcs.json"
-    if SRC.exists():
-        pcs = []
-        for f in sorted(SRC.glob("*r.l*.html")):
-            s = f.read_text(encoding="utf-8", errors="ignore")
-            body = re.sub(r"<script.*?</script>|<style.*?</style>", "", s[s.find("<body"):], flags=re.S)
-            tx = html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", body)))
-            desc = re.findall(r'name="description" content="(.*?)"', s)[0]
-            desc = desc.replace("Core Ultra 7 225F", "Core Ultra 5 225F")   # error heredado de la web antigua: el 225F es un Core Ultra 5
-            price = re.findall(r"Precio sin descuento\s*([\d\.]+) €", tx)[0]
-            name = f.stem.rstrip(".")
-            # nombre legible a partir del nombre del archivo
-            n = name.replace("-", " ").replace("  ", " ")
-            n = re.sub(r"\bintel ultra (\d+) (\d+\w*)", r"Intel Ultra \1 \2", n)
-            title = re.sub(r"\s+r l\s*$", " R.L.", n.strip(), flags=re.I)
-            title = title.replace("ryzen", "Ryzen").replace("rtx", "RTX").replace("rx ", "RX ").replace("intel i5", "Intel i5")
-            title = re.sub(r"\b(\d+) (tb|gb)\b", lambda m: f"{m.group(1)} {m.group(2).upper()}", title)
-            title = re.sub(r"(\d)(tb|gb)\b", lambda m: f"{m.group(1)} {m.group(2).upper()}", title)
-            title = re.sub(r"\b(\d{4}) (ti)\b", r"\1 Ti", title).replace("5060ti", "5060 Ti").replace("5070 ti", "5070 Ti")
-            title = title.replace("x3d", "X3D").replace("7600x", "7600X").replace("7700x", "7700X").replace("7800X3D", "7800X3D")
-            title = title.replace("7500f g", "7500F G").replace("9700x", "9700X").replace("7900x", "7900X").replace("9950X3D", "9950X3D")
-            title = re.sub(r"(?<=\d)(f|kf|k)\b", lambda m: m.group(1).upper(), title)
-            title = title.replace("video", "Video").replace(" a RTX", " A RTX").replace("Ti ", "Ti ").strip()
-            title = title.replace("R.L.", "R.L.").replace("R.L", "R.L.").replace("R.L..", "R.L.")
-            case = [i for i in re.findall(r"images/([^\"']+)", body)
-                    if i.split("---")[0].lower().startswith(("antec", "abysm", "nzxt", "caja", "phanteks", "gigabyte-c500", "msi-mag-pano", "msi-mag-forge", "msi-mpg-velox", "600", "danube"))][0]
-            if case.upper().startswith('ANTEC-C8---'): case = 'Antec-C8-Full---1--1-.webp'
-            title = re.sub(r"\s+r\.?l\.?$", " R.L.", title, flags=re.I)
-            title = re.sub(r"RTX(\d)", r"RTX \1", title)
-            title = re.sub(r"\bti\b", "Ti", title).replace(" xt", " XT")
-            title = re.sub(r"\s+", " ", title)
-            pcs.append(dict(slug=re.sub(r"[^a-z0-9]+", "-", f.stem.lower()).strip("-"), old=f.name, title=title,
-                            brand="Intel" if "intel" in f.stem.lower() else "AMD",
-                            price=price, desc=desc, img=case))
-        data.parent.mkdir(exist_ok=True)
-        data.write_text(json.dumps(pcs, ensure_ascii=False, indent=1), encoding="utf-8")
-    return json.loads(data.read_text(encoding="utf-8"))
+    """Fichas de PC: data/pcs.json es la única fuente y se edita a mano (la importación desde la web antigua
+    se hizo una sola vez y su código se retiró; sigue en el historial de Git)."""
+    return json.loads((ROOT / "data" / "pcs.json").read_text(encoding="utf-8"))
 
 # ------------------------------------------------------------------ contenido
 SERVICES = [
@@ -122,7 +86,7 @@ SERVICES = [
          steps=["Traes tu equipo y nos cuentas qué le pasa", "Lo revisamos delante de ti", "Te explicamos el origen del problema y las posibles soluciones", "Te damos el presupuesto sin compromiso antes de empezar"],
          note="Atendemos con cita previa en L'Hospitalet. Al pedir cita, ten a mano el modelo del equipo y una descripción de la avería."),
     dict(slug="mantenimiento-pc-gaming", t="Mantenimiento", d="Limpieza interna, pasta térmica y puesta a punto del sistema. Desde 70 € y plazo aproximado desde 24 h.", img="Mantenimiento-PC-Gaming---6.webp", main=True, icon="fan",
-         m="Mantenimiento de ordenadores en L'Hospitalet: limpieza interna, pasta térmica nueva, optimización de Windows y drivers. Desde 70 € y con un plazo aproximado desde 24 horas, sin volcar tus datos.",
+         m="Mantenimiento de ordenadores en L'Hospitalet: limpieza interna, pasta térmica nueva, Windows y drivers al día. Desde 70 € y sin volcar tus datos.",
          alt="Técnico aplicando pasta térmica al procesador durante el mantenimiento de un PC Gaming",
          facts=[("Precio", "Desde 70 €"), ("Plazo", "Desde 24 horas, aproximado"), ("Tus datos", "Sin necesidad de volcarlos")],
          p=["El polvo y la pasta térmica seca suben la temperatura y el ruido, y le quitan rendimiento al equipo. Un mantenimiento preventivo evita averías y le devuelve la fluidez del primer día."],
@@ -145,7 +109,7 @@ SERVICES = [
          steps=["Revisamos tu equipo y lo que necesitas", "Te proponemos piezas compatibles con tu placa, fuente y caja", "Instalamos y probamos", "Comprobamos el rendimiento final"],
          note="Cuéntanos el modelo y para qué lo usas y te orientamos."),
     dict(slug="actualizacion-bios", t="Actualización de BIOS", d="Firmware al día para admitir piezas nuevas y ganar estabilidad. 30 €.", img="Actulizacion-BIOS---2_800x800.webp", icon="wrench",
-         m="Actualización de BIOS en L'Hospitalet por 30 €: identificamos tu placa, hacemos copia de seguridad y actualizamos a la última versión oficial estable en un entorno controlado.",
+         m="Actualización de BIOS en L'Hospitalet por 30 €: identificamos tu placa, copiamos el firmware actual y lo pasamos a la última versión oficial estable.",
          alt="Portátil mostrando una barra de progreso al 75 % de actualización del sistema, con herramientas de taller alrededor",
          facts=[("Precio", "30 €"), ("Alcance", "De la versión de fábrica a la última estable"), ("Seguridad", "Con copia de seguridad previa")],
          p=["La BIOS (UEFI) es el firmware de tu placa base. Actualizarla es imprescindible para admitir procesadores o memorias más recientes, y además corrige errores y mejora la estabilidad."],
@@ -161,7 +125,7 @@ SERVICES = [
          p=["Resolvemos incidencias de software a distancia mediante una conexión remota cifrada. Tú ves en pantalla todo lo que hacemos."],
          incl=["Incidencias del sistema operativo", "Programas que fallan o no se configuran bien", "Ajustes y configuración del equipo"],
          why_t="", why=[],
-         steps=["Nos llamas al 622 22 97 95 y valoramos si se puede resolver a distancia", "Te guiamos para descargar AnyDesk", "Nos das tu ID de conexión por teléfono para autorizar el acceso", "Trabajamos en tu equipo mientras tú lo ves en pantalla"],
+         steps=[f"Nos llamas al {TEL} y valoramos si se puede resolver a distancia", "Te guiamos para descargar AnyDesk", "Nos das tu ID de conexión por teléfono para autorizar el acceso", "Trabajamos en tu equipo mientras tú lo ves en pantalla"],
          note="Tú mantienes el control en todo momento y puedes cortar la conexión cuando quieras. La primera hora se abona por adelantado para iniciar la sesión."),
     dict(slug="asesoramiento-compra", t="Asesoramiento de compra", d="Configuración equilibrada y compatible, a tu medida. 30 € la hora.", img="ASESORAMIENTO-COMPRA-PC---8.webp", icon="wrench",
          m="Asesoramiento para comprar un PC por piezas en L'Hospitalet: configuración equilibrada y compatible según tu uso y presupuesto. 30 € la hora.",
@@ -537,6 +501,14 @@ def reviews_home():
     return ('\n<section class="rv" id="opiniones" aria-labelledby="rv-title"><div class="wrap"><p class="kicker">Opiniones</p>'
             f'<h2 id="rv-title">Lo que dicen quienes ya nos han visitado</h2>{reviews_block()}</div></section>\n')
 
+def home_sections():
+    """Plantilla de portada con los datos de contacto sustituidos desde las constantes de arriba (un solo sitio que cambiar)."""
+    t = (ROOT / "src" / "templates" / "home_sections.html").read_text(encoding="utf-8")
+    for k, v in (("{{WA}}", WA), ("{{TEL_LINK}}", TEL_LINK), ("{{TEL}}", TEL)):
+        t = t.replace(k, v)
+    assert "{{" not in t, "home_sections.html: queda un marcador {{...}} sin sustituir"
+    return t
+
 def jose_home():
     marcas = ("AMD Ryzen", "Intel", "NVIDIA GeForce RTX", "MSI", "Gigabyte", "NZXT", "Antec", "Phanteks", "Windows 11 Pro")
     marcas_html = "".join(f"<li>{E(m)}</li>" for m in marcas)
@@ -764,17 +736,17 @@ def build_js():
             shutil.copy2(src_file, js_pub / name)
 
 
-def responsive_imgs(h, sizes=None, eager=0):
+def responsive_imgs(h, sizes=None, eager=0, prio=1):
     """Envuelve las <img> de assets/img en <picture> con fuente AVIF + srcset/sizes WebP
     (generados por tools/optimizar_imagenes.py), añade decoding="async" a imágenes diferidas
-    y quita loading="lazy" a las `eager` primeras (dando fetchpriority="high" a la primera)."""
+    y quita loading="lazy" a las `eager` primeras (dando fetchpriority="high" a las `prio` primeras)."""
     n = {"i": 0}
     def rep(m):
         tag, pre, name = m.group(0), m.group(1), m.group(2)
         n["i"] += 1
         if eager and n["i"] <= eager:
             tag = tag.replace(' loading="lazy"', "")
-            if n["i"] == 1 and "fetchpriority" not in tag:
+            if n["i"] <= prio and "fetchpriority" not in tag:
                 tag = tag.replace("<img ", '<img fetchpriority="high" ', 1)
         if 'loading="lazy"' in tag and "decoding=" not in tag:
             tag = tag.replace(' loading="lazy"', ' loading="lazy" decoding="async"', 1)
@@ -839,14 +811,15 @@ def build():
 </figure>
 </div>
 <a class="scroll-cue" href="#pantalla-2" id="scrollCue" aria-label="Bajar a Servicio Técnico">Servicio Técnico<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a></section>
-""" + (ROOT / "src" / "templates" / "home_sections.html").read_text(encoding="utf-8") + jose_home() + reviews_home() + faq_block(["coste_home", "precio_antes", "plazo", "informado", "remota_home", "mejorar", "asesoramiento_home", "a_medida", "piezas_home", "cita"], home=True) + location_home() + '<button type="button" class="desk-up" id="desk-up" aria-label="Volver arriba"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg><span>Subir</span></button>'
+""" + home_sections() + jose_home() + reviews_home() + faq_block(["coste_home", "precio_antes", "plazo", "informado", "remota_home", "mejorar", "asesoramiento_home", "a_medida", "piezas_home", "cita"], home=True) + location_home() + '<button type="button" class="desk-up" id="desk-up" aria-label="Volver arriba"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg><span>Subir</span></button>'
     body = responsive_imgs(body)
     write("index.html", page("index.html", "VRPC · Reparación y PC Gaming en L'Hospitalet", "Servicio técnico, mantenimiento y PC Gaming a medida en L'Hospitalet de Llobregat. Pide cita previa.", body, "index.html", extra_head=negocio_ld() + '<script src="assets/js/home.js" defer></script>'))
 
     # ---- Servicios + fichas
     body = head_band([("index.html", "Inicio"), (None, "Servicio técnico")], "Servicio técnico", "Reparación, mantenimiento y mejoras de hardware para PC Gaming en L'Hospitalet de Llobregat.") + \
         f'<section class="wrap sec"><div class="g3 big">{"".join(svc_card(s, h="h2") for s in main_s)}</div><h2 class="sp">Otros servicios</h2><div class="g3">{"".join(svc_card(s) for s in other_s)}</div></section>' + faq_block(["precio_antes", "plazo", "informado", "remota", "datos", "piezas", "pago"])
-    body = responsive_imgs(body, sizes="(max-width: 760px) calc(100vw - 42px), (max-width: 960px) 45vw, 30vw", eager=3)
+    # prio=2: en móvil Lighthouse toma como LCP la 2.ª tarjeta (su imagen es mayor que la 1.ª)
+    body = responsive_imgs(body, sizes="(max-width: 760px) calc(100vw - 42px), (max-width: 960px) 45vw, 30vw", eager=3, prio=2)
     write("servicios.html", page("servicios.html", "Servicio técnico | VRPC", "Servicios de reparación, mantenimiento, actualización, BIOS, asistencia remota y montaje de PC en L'Hospitalet.", body, "servicios.html"))
     for s in SERVICES:
         body = head_band([("../index.html", "Inicio"), ("../servicios.html", "Servicios"), (None, s["t"])], s["t"], s["d"]) + service_article(s) + f"""
@@ -1071,10 +1044,16 @@ def build():
     body = head_band([("index.html", "Inicio"), (None, "Ubicación")], "Ubicación") + f'<section class="wrap sec"><div class="card box"><p>{DIR}</p><p>Atención con cita previa. Teléfono: <a href="{TEL_LINK}">{TEL}</a></p><a class="btn" href="{E(MAPS)}" rel="noopener">{ic("pin")}Abrir mapa</a></div></section>'
     write("ubicacion.html", page("", "Ubicación | VRPC", "Dónde está VentaReparacionPC: Carrer de les Aigües del Llobregat, 115, interior, 08906 L'Hospitalet de Llobregat. Atención con cita previa.", body, extra_head=negocio_ld()))
     # Textos legales: ver tools/legal.py (datos del titular en DATOS; lo que falte sale marcado como PENDIENTE)
+    legal.DATOS.update(email=MAIL, telefono=TEL, web=SITE, marca=NEGOCIO,   # contacto: un solo sitio que cambiar
+                       domicilio=f"{CALLE}, {CP} {CIUDAD} ({PROVINCIA})")
     legal.PENDIENTES.clear()
-    for slug, t, fn in (("aviso-legal", "Aviso legal", legal.aviso_legal), ("politica-de-cookies", "Política de cookies", legal.cookies)):
+    for slug, t, fn, desc in (
+            ("aviso-legal", "Aviso legal", legal.aviso_legal,
+             f"Aviso legal de {NEGOCIO}: datos del titular, condiciones de uso, protección de datos personales y alojamiento de la web."),
+            ("politica-de-cookies", "Política de cookies", legal.cookies,
+             f"Política de cookies de {NEGOCIO}: la web no usa cookies de seguimiento, analítica ni publicidad, y cómo gestionarlas en tu navegador.")):
         body = head_band([("index.html", "Inicio"), (None, t)], t) + fn()
-        write(f"{slug}.html", page("", f"{t} | VRPC", t, body))
+        write(f"{slug}.html", page("", f"{t} | VRPC", desc, body))
 
     # ---- 404 (fuera de sitemap, sin canonical, noindex siempre, rutas resueltas via <base>)
     body = '<section class="band"><div class="wrap"><h1>Página no encontrada</h1><p>La dirección que buscas no existe o ha cambiado de ubicación.</p></div></section>' \

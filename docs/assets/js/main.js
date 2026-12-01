@@ -77,10 +77,11 @@
       }
       const openSub = document.activeElement?.closest?.('.has-sub');
       if (openSub) {
+        // El foco vuelve al enlace del menú (no se pierde) y la clase oculta el submenú aunque siga :focus-within.
+        // Se añade después de focus() porque el focusin de abajo la retira.
         const trigger = openSub.querySelector(':scope > a');
-        openSub.classList.add('sub-dismissed');
         if (trigger) trigger.focus();
-        if (document.activeElement) document.activeElement.blur();
+        openSub.classList.add('sub-dismissed');
       }
     });
   }
@@ -88,6 +89,9 @@
   document.querySelectorAll('.has-sub').forEach((item) => {
     item.addEventListener('mouseleave', () => item.classList.remove('sub-dismissed'));
     item.addEventListener('focusin', () => item.classList.remove('sub-dismissed'));
+    item.addEventListener('focusout', (e) => {
+      if (!item.contains(e.relatedTarget)) item.classList.remove('sub-dismissed');
+    });
   });
 
   document.querySelectorAll('.sub-t').forEach((toggle) => {
@@ -367,7 +371,9 @@
   const mBar = document.getElementById('m-bar');
   const mUp = document.getElementById('m-up');
   if (mBar) {
-    let lastY = window.scrollY;
+    // Sin lecturas de scrollY al arrancar (forzaban un recálculo de maquetación): la barra parte oculta y
+    // se actualiza con el primer evento scroll (también llega al abrir con #ancla o al restaurar el scroll).
+    let lastY = null;
     let raf = false;
     if (mUp) {
       mUp.addEventListener('click', () => {
@@ -376,6 +382,7 @@
     }
     const updateBar = () => {
       const y = window.scrollY;
+      if (lastY === null) lastY = y;
       if (y > 380) {
         mBar.classList.add('visible');
         if (y - lastY > 10 && y > 500) mBar.classList.add('away');
@@ -392,7 +399,6 @@
         requestAnimationFrame(updateBar);
       }
     }, { passive: true });
-    updateBar();
   }
 
   // ---------- 7. Marquee de reseñas en 2 filas opuestas (pausa en hover/focus) ----------
@@ -429,21 +435,21 @@
         buildRow(topList, false, `${topList.length * 11}s`),
         buildRow(botList, true, `${botList.length * 11}s`),
       );
-      window.dispatchEvent(new Event('rv-montado'));
     }
   }
 
   // ---------- 8. Difuminado en tarjetas de reseña truncadas ----------
-  if (document.querySelector('.rv-card')) {
-    const markCut = () => {
-      document.querySelectorAll('.rv-card blockquote').forEach((el) => {
-        el.classList.toggle('is-cut', el.scrollHeight > el.clientHeight + 1);
-      });
-    };
-    markCut();
-    window.addEventListener('load', markCut);
-    window.addEventListener('resize', markCut, { passive: true });
-    window.addEventListener('rv-montado', markCut);
+  // ResizeObserver mide tras la maquetación del navegador (sin recálculos forzados al cargar) y vuelve a
+  // medir cuando cambia el tamaño de cada cita (ventana, fuentes, imágenes). Va después del marquee para incluir sus copias.
+  const rvQuotes = document.querySelectorAll('.rv-card blockquote');
+  if (rvQuotes.length) {
+    const markCut = (el) => el.classList.toggle('is-cut', el.scrollHeight > el.clientHeight + 1);
+    if ('ResizeObserver' in window) {
+      const ro = new ResizeObserver((entries) => entries.forEach((entry) => markCut(entry.target)));
+      rvQuotes.forEach((el) => ro.observe(el));
+    } else {
+      window.addEventListener('load', () => rvQuotes.forEach(markCut));
+    }
   }
 
   // ---------- 9. Fallback de acordeón exclusivo (<details name="faq">) ----------
@@ -595,12 +601,13 @@
       const summaryText = lines.join('\n');
       if (summaryEl) summaryEl.textContent = summaryText;
 
-      const mail = contactForm.dataset.mail || 'info@ventareparacionpc.es';
-      const waBase = contactForm.dataset.wa || 'https://wa.me/34622229795';
-      if (mailtoLink) {
+      // data-mail y data-wa los genera build.py desde sus constantes de contacto
+      const mail = contactForm.dataset.mail;
+      const waBase = contactForm.dataset.wa;
+      if (mailtoLink && mail) {
         mailtoLink.href = `mailto:${mail}?subject=${encodeURIComponent(`Consulta VRPC: ${motivo}`)}&body=${encodeURIComponent(summaryText)}`;
       }
-      if (waLink) {
+      if (waLink && waBase) {
         waLink.href = `${waBase}?text=${encodeURIComponent(summaryText)}`;
       }
       if (resultEl) {
