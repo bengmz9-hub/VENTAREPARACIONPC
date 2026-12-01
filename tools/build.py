@@ -722,8 +722,8 @@ def build_css():
     css.mkdir(parents=True, exist_ok=True)
     base = (CSS_SRC / "style.css").read_text(encoding="utf-8")
     home = (CSS_SRC / "home.css").read_text(encoding="utf-8")
-    (css / "style.min.css").write_text(min_css(base), encoding="utf-8")
-    (css / "home.min.css").write_text(min_css(base + "\n" + home), encoding="utf-8")
+    (css / "style.min.css").write_text(min_css(base), encoding="utf-8", newline="\n")
+    (css / "home.min.css").write_text(min_css(base + "\n" + home), encoding="utf-8", newline="\n")
 
 
 def build_js():
@@ -779,7 +779,7 @@ def write(path, content, sitemap=True):
             SITEMAP.append(path)
     f = PUB / path
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(content, encoding="utf-8")
+    f.write_text(content, encoding="utf-8", newline="\n")   # LF siempre: misma salida en Windows y macOS
 
 def write_redirect(old, new):
     """Página en la URL antigua que lleva a la nueva (Google trata el refresh inmediato como redirección permanente)."""
