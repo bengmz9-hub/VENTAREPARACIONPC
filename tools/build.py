@@ -245,9 +245,28 @@ ICONS = {
     "arrow": '<path d="M5 12h14M13 6l6 6-6 6"/>',
     "wa": '<path d="M4 20l1.3-4.2A8 8 0 1 1 8.4 19z"/>',
     "mail": '<path d="M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zm0 1l8 6 8-6"/>',
+    "sun": '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>',
+    "moon": '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+    "copy": '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
 }
 def ic(n, cls=""):
     return f'<svg class="ic {cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{ICONS[n]}</svg>'
+
+def copy_btn_html(target_id, label):
+    return (f'<span class="copy"><button type="button" class="copy-btn" command="--copy" commandfor="{E(target_id)}" aria-label="{E(label)}">'
+            f'<span class="cp-ic cp-copy">{ic("copy")}</span><span class="cp-ic cp-ok">{ic("check")}</span></button>'
+            '<span class="copy-tip" role="status"></span></span>')
+
+# Logotipo vectorial geométrico independiente de fuentes del sistema (usa trazados SVG para VRPC)
+LOGO_PATHS = (
+    '<path d="M2 5h6.5l4.2 14L17 5h6.2L15.6 25h-6L2 5z" fill="currentColor"/>'
+    '<path d="M25 5h12.5c4.6 0 7.5 2.4 7.5 6.4 0 3.1-1.7 5.2-4.5 6l5.2 7.6h-6.6l-4.5-6.8h-3.6V25H25V5zm6 5v4.5h5.8c1.6 0 2.6-.9 2.6-2.2 0-1.4-1-2.3-2.6-2.3H31z" fill="currentColor"/>'
+    '<path d="M48 5h12.2c4.8 0 7.8 2.6 7.8 6.8 0 4.3-3 6.9-7.8 6.9H54V25h-6V5zm6 5v4.4h5.6c1.6 0 2.7-.8 2.7-2.2s-1.1-2.2-2.7-2.2H54z" fill="currentColor"/>'
+    '<path d="M81 25.5c-6.3 0-10.7-4.3-10.7-10.5S74.7 4.5 81 4.5c4.2 0 7.6 2 9.3 5.3l-5.2 2.5c-.8-1.6-2.2-2.6-4.1-2.6-2.9 0-4.8 2.2-4.8 5.3s1.9 5.3 4.8 5.3c1.9 0 3.4-1 4.2-2.6l5.2 2.4c-1.8 3.4-5.2 5.4-9.4 5.4z" fill="currentColor"/>'
+    '<rect x="2" y="30" width="88" height="2.4" rx="1.2" fill="currentColor" opacity=".88"/>'
+    '<text x="2" y="40.5" font-family="system-ui,-apple-system,Segoe UI,Arial,sans-serif" font-weight="700" font-size="7.4" letter-spacing="1.05" fill="var(--brand-sub, #0f2a5c)">VENTAREPARACIONPC</text>'
+)
+BRAND_SVG = f'<svg class="brand-svg" viewBox="0 0 140 42" width="140" height="42" role="img" aria-label="VRPC Ventareparacionpc">{LOGO_PATHS}</svg>'
 
 def asset_img(name):
     src = SRC / "images" / name
@@ -319,9 +338,13 @@ def trim_meta(text, limit=155, min_len=110):
     return cand
 
 # ------------------------------------------------------------------ plantilla
-# Carga anticipada (Speculation Rules): prefetch moderado de enlaces internos al pasar el ratón; no es JS.
-SPEC_RULES = ('<script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},'
-              '{"not":{"selector_matches":"[rel~=nofollow]"}}]},"eagerness":"moderate"}]}</script>')
+# Carga anticipada (Speculation Rules): prefetch + prerender moderado de enlaces internos sin efectos secundarios.
+SPEC_RULES = (
+    '<script type="speculationrules">'
+    '{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"selector_matches":"[rel~=nofollow]"}},{"not":{"href_matches":"/*#*"}}]},"eagerness":"moderate"}],'
+    '"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"selector_matches":"[rel~=nofollow]"}},{"not":{"href_matches":"/*#*"}}]},"eagerness":"moderate"}]}'
+    '</script>'
+)
 
 # Reseñas de Google. Datos a confirmar con Jose antes del lanzamiento (nota/total son los que él indica; la fecha debe ser la de la consulta).
 # escribir = enlace de Google para dejar una reseña (https://search.google.com/local/writereview?placeid=...); sin él, el botón no se muestra.
@@ -392,6 +415,8 @@ FAQ = {
               f'El mantenimiento cuesta {_tarifa("mantenimiento-pc-gaming", "Precio")}; el montaje con tus piezas, {_tarifa("servicio-de-montaje", "Precio")}; '
               f'la actualización de BIOS, {_tarifa("actualizacion-bios", "Precio")}, y la asistencia remota, {_tarifa("asistencia-remota", "Precio")}. '
               'Consulta <a href="@P@servicios.html">todos los servicios</a>.'),
+    "coste_home": ("¿Cuánto cuesta una reparación o un montaje?",   # versión de portada sin importes ni menciones a dinero
+                   'Cada equipo se valora según su caso. Revisamos tu ordenador delante de ti, te explicamos qué necesita y te damos un presupuesto a medida y sin compromiso antes de empezar. Puedes <a href="@P@contacto.html">escribirnos o pedir cita</a> y te orientamos.'),
     "precio_antes": ("¿Sabré el precio antes de que empecéis a reparar?",   # hero pasos 2-4 + SERVICES reparación
                      "Sí. Revisamos el equipo delante de ti, te explicamos qué le ocurre y qué soluciones tiene, "
                      "y te damos el presupuesto, sin compromiso, antes de empezar."),
@@ -405,6 +430,9 @@ FAQ = {
                "Si es un problema de software y el equipo enciende y tiene conexión a Internet, sí: por "
                f'<a href="@P@servicio/asistencia-remota.html">asistencia remota</a>, a {_tarifa("asistencia-remota", "Precio")}. '
                "Llámanos y valoramos si se puede resolver a distancia."),
+    "remota_home": ("¿Podéis ayudarme sin llevar el equipo al taller?",
+                    "Si es una incidencia de software y tu ordenador enciende con conexión a Internet, podemos valorarlo mediante "
+                    '<a href="@P@servicio/asistencia-remota.html">asistencia remota segura</a>. Llámanos o escríbenos y te confirmamos si se puede resolver a distancia.'),
     "informado": ("¿Me mantendréis informado durante la reparación?",   # sobre-mi: "Explica cada paso…" + "Mantiene informado… con fotos y mensajes"
                   "Sí. Te explicamos cada paso: qué le pasa al equipo, qué hace falta y cuánto cuesta, y pedimos tu autorización antes de seguir. "
                   "Durante la reparación te mantenemos informado con fotos y mensajes."),
@@ -415,6 +443,9 @@ FAQ = {
                       f'Sí. Con el <a href="@P@servicio/asesoramiento-compra.html">asesoramiento de compra</a> ({_tarifa("asesoramiento-compra", "Tarifa")}) '
                       "analizamos para qué vas a usar el equipo y te damos un listado de piezas compatibles y equilibrado para tu presupuesto. "
                       "Si lo prefieres, también lo montamos en el taller."),
+    "asesoramiento_home": ("¿Me ayudáis a elegir las piezas antes de comprar?",
+                           'Sí. Con nuestro <a href="@P@servicio/asesoramiento-compra.html">asesoramiento de compra</a> '
+                           "analizamos para qué vas a usar el equipo y preparamos una configuración equilibrada y compatible. Si lo prefieres, también lo montamos en el taller."),
     "a_medida": ("¿Montáis PC Gaming a medida?",   # pc-gaming (configuraciones AMD e Intel, bajo pedido) + fichas (precio, plazo y cambios de componentes)
                  'Sí. Tenemos <a href="@P@pc-gaming.html">configuraciones AMD Ryzen e Intel</a> que montamos bajo pedido. '
                  "Al pedir cita te confirmamos precio, plazo de entrega y posibles cambios de componentes."),
@@ -423,13 +454,15 @@ FAQ = {
     "piezas": ("¿Puedo llevar mis propias piezas para que me montéis el PC?",   # SERVICES servicio-de-montaje
                'Sí. Si ya tienes los componentes, comprobamos que sean compatibles, los montamos y te entregamos el equipo listo para usar. '
                f'El <a href="@P@servicio/servicio-de-montaje.html">servicio de montaje</a> cuesta {_tarifa("servicio-de-montaje", "Precio")} y el importe mínimo se abona por adelantado.'),
+    "piezas_home": ("¿Puedo llevar mis propias piezas para que me montéis el PC?",
+                    'Sí. Si ya tienes los componentes, comprobamos su compatibilidad, los montamos con cableado ordenado y te entregamos el equipo probado y listo para usar. '
+                    'Consulta el <a href="@P@servicio/servicio-de-montaje.html">servicio de montaje</a> o pregúntanos por tu caso.'),
     "pago": ("¿Hay que pagar algo por adelantado?",   # SERVICES montaje y asistencia remota
              "En el servicio de montaje se abona por adelantado el importe mínimo, y en la asistencia remota, la primera hora."),
 }
 
 def faq_block(keys, p="", home=False):
-    """Lista de <details>. home=True: variante de portada (antetítulo, título a la izquierda y salida a WhatsApp para otras dudas)."""
-    # name="faq": acordeón nativo, solo una respuesta abierta a la vez (main.js lo replica en navegadores sin soporte)
+    """Lista de <details name="faq"> exclusiva (al abrir una pregunta se cierra la anterior)."""
     items = "".join(f'<details name="faq"><summary>{E(FAQ[k][0])}</summary><p>{FAQ[k][1].replace("@P@", p)}</p></details>' for k in keys)
     if home:
         duda = wa("Hola, tengo una duda antes de pedir cita: ")
@@ -477,7 +510,7 @@ def reviews_block(marquee=True):
     head = (f'<div class="rv-head"><div class="rv-badge"><span class="rv-score">{E(RES["nota"])}</span><div>'
             f'<div class="rv-stars" role="img" aria-label="Valoración de {E(RES["nota"])} sobre 5">{stars}</div>'
             f'<p class="rv-sub">{E(RES["total"])} opiniones en Google{fecha}</p></div></div>'
-            f'<div class="btns"><a class="btn" href="{MAPS}" rel="noopener">Ver todas en Google {ic("arrow")}</a>{escribir}</div></div>')
+            f'<div class="btns"><a class="btn" href="{E(MAPS)}" rel="noopener">Ver todas en Google {ic("arrow")}</a>{escribir}</div></div>')
     if RESENAS:
         cards = "".join(
             f'<figure class="card rv-card"><div class="rv-stars" aria-hidden="true">{stars}</div><blockquote><p>{E(r["texto"])}</p></blockquote>'
@@ -504,6 +537,48 @@ def reviews_home():
     return ('\n<section class="rv" id="opiniones" aria-labelledby="rv-title"><div class="wrap"><p class="kicker">Opiniones</p>'
             f'<h2 id="rv-title">Lo que dicen quienes ya nos han visitado</h2>{reviews_block()}</div></section>\n')
 
+def jose_home():
+    marcas = ("AMD Ryzen", "Intel", "NVIDIA GeForce RTX", "MSI", "Gigabyte", "NZXT", "Antec", "Phanteks", "Windows 11 Pro")
+    marcas_html = "".join(f"<li>{E(m)}</li>" for m in marcas)
+    return (
+        '\n<section class="jose-sec" id="quien-es-jose" aria-labelledby="jose-home-title"><div class="wrap">'
+        f'<div class="brands-bar" aria-label="Marcas y plataformas habituales"><p class="brands-lbl">Componentes y plataformas habituales</p><ul class="brands-list">{marcas_html}</ul></div>'
+        '<article class="card jose-card">'
+        f'<div class="jose-media"><img src="assets/img/ASESORAMIENTO-COMPRA-PC---8.webp" alt="Componentes de PC Gaming preparados en el banco de taller de VRPC" loading="lazy"{img_dims("ASESORAMIENTO-COMPRA-PC---8.webp")}><span class="jose-badge">L\'Hospitalet · Trato directo</span></div>'
+        '<div class="jose-body">'
+        '<p class="kicker">Quién está detrás del taller</p>'
+        '<h2 id="jose-home-title">Hablas directamente con José, el técnico que revisa tu equipo</h2>'
+        "<p>VRPC es un taller personal con cita previa en L'Hospitalet de Llobregat. Sin intermediarios: miras el diagnóstico junto a quien repara o monta tu ordenador.</p>"
+        '<ul class="jose-pillars"><li>Revisión delante de ti</li><li>Sin cambiar piezas por cambiar</li><li>Fotos y avisos durante el proceso</li></ul>'
+        f'<p class="jose-rate">{ic("star")}<strong>{E(RES["nota"])} / 5</strong> en {E(RES["total"])} opiniones reales de Google</p>'
+        f'<div class="btns"><a class="btn" href="sobre-mi.html">Conoce a José {ic("arrow")}</a><button type="button" class="btn ghost" data-open-contact>{ic("mail")}Hacer una consulta</button></div>'
+        '</div></article></div></section>\n'
+    )
+
+def location_home():
+    return (
+        '\n<section class="loc-sec" id="donde-estamos" aria-labelledby="loc-title"><div class="wrap loc-grid">'
+        '<div class="card loc-prep">'
+        '<p class="kicker">Antes de pedir cita</p>'
+        '<h2 id="loc-title">Qué tener a mano para orientarte más rápido</h2>'
+        '<ol class="loc-steps">'
+        '<li><strong>Modelo o componentes</strong><span>Si los conoces, nos ayuda a valorar compatibilidad y opciones desde el primer mensaje.</span></li>'
+        '<li><strong>Síntoma o uso objetivo</strong><span>Qué le ocurre al PC o a qué juegos y programas quieres sacar partido.</span></li>'
+        '<li><strong>Presupuesto antes de empezar</strong><span>Concertamos cita, revisamos el equipo contigo y decides sin compromiso.</span></li>'
+        '</ol>'
+        f'<div class="btns"><button type="button" class="btn" data-open-contact>{ic("mail")}Abrir formulario de consulta</button>'
+        f'<a class="btn ghost" href="{WA_CITA}" rel="noopener">{ic("wa")}Pedir cita por WhatsApp</a></div>'
+        '</div>'
+        '<div class="card loc-map">'
+        '<p class="kicker">Ubicación y atención</p>'
+        '<h3>Taller con cita previa en L\'Hospitalet</h3>'
+        f'<div class="loc-addr-row"><address id="loc-addr">{CALLE}<br>{CP} {CIUDAD}</address>{copy_btn_html("loc-addr", "Copiar dirección del taller")}</div>'
+        '<p class="muted">Atención presencial en el taller con cita previa y soporte remoto para incidencias de software. Sin intermediarios ni desplazamientos en vano.</p>'
+        f'<div class="btns"><a class="btn" href="{E(MAPS)}" rel="noopener">{ic("pin")}Abrir en Google Maps</a>'
+        f'<a class="more" href="ubicacion.html">Ver detalles de ubicación {ic("arrow")}</a></div>'
+        '</div></div></section>\n'
+    )
+
 def page(path, title, desc, body, active="", depth=0, extra_head="", hero=False, solo=False, img=None, og_type="website", img_alt=None, is_404=False):
     p = "../" * depth
     robots = "noindex, nofollow" if is_404 else ("index, follow, max-image-preview:large" if INDEXAR else "noindex, nofollow")
@@ -526,37 +601,84 @@ def page(path, title, desc, body, active="", depth=0, extra_head="", hero=False,
              f'<link rel="icon" href="{p}assets/img/logo.svg" type="image/svg+xml">'
              f'<link rel="icon" href="{p}assets/icons/icon-192.png" type="image/png" sizes="192x192">'
              f'<link rel="icon" href="{p}assets/icons/icon-512.png" type="image/png" sizes="512x512">'
-             f'<link rel="apple-touch-icon" href="{p}apple-touch-icon.png" sizes="180x180">')
+             f'<link rel="apple-touch-icon" href="{p}apple-touch-icon.png" sizes="180x180">'
+             f'<link rel="manifest" href="{p}manifest.webmanifest">')
     skip = "" if is_404 else '<a class="skip" href="#main">Saltar al contenido</a>'
     nav = nav_html(p, active)
+    theme_btn = (
+        '<button type="button" class="theme-btn" id="theme-toggle">'
+        f'<span class="theme-to-dark">{ic("moon")}<span class="vh">Cambiar a modo oscuro</span></span>'
+        f'<span class="theme-to-light">{ic("sun")}<span class="vh">Cambiar a modo claro</span></span>'
+        '</button>'
+    )
+    lb_dialog = (
+        '<dialog class="lb" id="lb" closedby="any" aria-label="Vista ampliada de imagen">'
+        '<button type="button" class="lb-close" aria-label="Cerrar imagen ampliada">✕</button>'
+        '<figure><figcaption></figcaption></figure>'
+        '</dialog>'
+    ) if (not is_404 and "zoom-btn" in body) else ""
+    motivos = ("Reparación de PC", "Mantenimiento / limpieza", "PC Gaming a medida", "Actualización de componentes", "Otra consulta")
+    motivos_html = "".join(
+        f'<label class="cf-radio"><input type="radio" name="motivo" value="{E(m)}"'
+        f'{" required checked" if i == 0 else ""}><span>{E(m)}</span></label>'
+        for i, m in enumerate(motivos)
+    )
+    contact_dialog = "" if is_404 else (
+        '<dialog class="cdlg" id="contact-dialog" closedby="any" aria-labelledby="contact-title">'
+        '<div class="cdlg-head"><h2 id="contact-title">Cuéntanos qué necesitas</h2>'
+        '<button type="button" class="dlg-close" aria-label="Cerrar formulario">✕</button></div>'
+        '<p class="cdlg-sub">Rellena tus datos y elige cómo enviarlo (correo, WhatsApp o copiar el resumen). No almacenamos datos en la web.</p>'
+        '<p class="cf-req-note">Los campos marcados con <span aria-hidden="true">*</span> son obligatorios.</p>'
+        f'<form id="contact-form" class="cf" novalidate data-mail="{E(MAIL)}" data-wa="{E(WA)}">'
+        '<div class="cf-field"><label for="cf-name">Nombre <span aria-hidden="true">*</span></label>'
+        '<input id="cf-name" name="nombre" type="text" required autocomplete="name" enterkeyhint="next" aria-invalid="false" data-error="cf-name-err">'
+        '<p class="cf-err" id="cf-name-err" hidden><span role="img" aria-label="Error">⚠</span> <span>Escribe tu nombre.</span></p></div>'
+        '<div class="cf-field"><label for="cf-email">Correo electrónico <span aria-hidden="true">*</span></label>'
+        '<input id="cf-email" name="email" type="email" required autocomplete="email" inputmode="email" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" aria-invalid="false" data-error="cf-email-err">'
+        '<p class="cf-err" id="cf-email-err" hidden><span role="img" aria-label="Error">⚠</span> <span>Introduce un correo electrónico válido.</span></p></div>'
+        '<div class="cf-field"><label for="cf-tel">Teléfono <span class="cf-opt">(opcional)</span></label>'
+        '<input id="cf-tel" name="telefono" type="tel" autocomplete="tel" inputmode="tel" enterkeyhint="next" aria-invalid="false"></div>'
+        f'<fieldset class="cf-group"><legend>¿Qué necesitas? <span aria-hidden="true">*</span></legend><div class="cf-radios">{motivos_html}</div></fieldset>'
+        '<div class="cf-field"><label for="cf-msg">Equipo y qué necesitas <span aria-hidden="true">*</span></label>'
+        '<textarea id="cf-msg" name="mensaje" required rows="3" enterkeyhint="done" aria-invalid="false" data-error="cf-msg-err" placeholder="Ej.: Torre con Ryzen 7, se apaga al jugar o quiero presupuesto para PC Gaming..."></textarea>'
+        '<p class="cf-err" id="cf-msg-err" hidden><span role="img" aria-label="Error">⚠</span> <span>Cuéntanos brevemente tu equipo y qué necesitas.</span></p></div>'
+        '<div class="cf-actions"><button type="submit" class="btn">Preparar consulta</button><button type="reset" class="btn ghost">Limpiar</button></div>'
+        '<div id="cf-live" class="vh" aria-live="polite" aria-atomic="true"></div>'
+        '</form>'
+        '<div id="cf-result" class="cf-res" hidden role="region" aria-labelledby="cf-res-title">'
+        '<p id="cf-res-title" class="cf-res-ok"><strong>Consulta lista</strong> — elige cómo quieres enviarla:</p>'
+        '<pre id="cf-summary" class="cf-summary" tabindex="0"></pre>'
+        f'<div class="cf-res-act"><a id="cf-mailto" class="btn" href="mailto:{E(MAIL)}">{ic("mail")}Enviar por correo</a>'
+        f'<a id="cf-wa" class="btn ghost" href="{E(WA_CITA)}" rel="noopener">{ic("wa")}Enviar por WhatsApp</a>'
+        f'<span class="copy"><button type="button" class="btn ghost copy-btn copy-btn-txt" command="--copy" commandfor="cf-summary"><span class="cp-ic cp-copy">{ic("copy")}</span><span class="cp-ic cp-ok">{ic("check")}</span><span>Copiar resumen</span></button><span class="copy-tip" role="status"></span></span></div>'
+        '</div></dialog>'
+    )
     cta = f"""<section class="ctap"><div class="wrap ctap-in"><div><h2>¿Tu ordenador necesita revisión?</h2><p>Cuéntanos qué le ocurre y pide cita en L'Hospitalet.</p></div>
 <div class="btns"><a class="btn white" href="{WA_CITA}">{ic("cal")}Solicitar cita previa</a><a class="btn ghost-w" href="{TEL_LINK}">{ic("phone")}Llamar ahora</a></div></div></section>"""
     foot = f"""<footer class="foot"><div class="wrap foot-in"><div><strong>VENTAREPARACIONPC</strong><br><span>L'Hospitalet de Llobregat · {TEL}</span></div>
 <nav aria-label="Pie"><a href="{p}contacto.html">Contacto</a><a href="{p}ubicacion.html">Ubicación</a><a href="{p}opiniones.html">Opiniones</a><a href="{p}blog.html">Blog</a><a href="{p}aviso-legal.html">Aviso legal</a><a href="{p}politica-de-cookies.html">Política de cookies</a></nav></div></footer>"""
-    cta_h = f"""<section class="ctah"><div class="wrap ctah-in"><div><h2>¿Tu ordenador necesita revisión?</h2><p>Cuéntanos qué le ocurre y pide cita en L'Hospitalet.</p></div>
-<div class="btns"><a class="btn white" href="{WA_CITA}">{ic("cal")}Solicitar cita previa</a><a class="btn ghost-w" href="{TEL_LINK}">{ic("phone")}Llamar ahora</a></div></div></section>"""
     foot_h = f"""<footer class="fh"><div class="wrap fh-in">
-<div class="fh-l"><img src="{p}assets/img/logo.svg" alt="VRPC Ventareparacionpc" width="140" height="42" loading="lazy"><p>Servicio técnico y PC Gaming a medida en L'Hospitalet de Llobregat.</p>
+<div class="fh-l"><a class="fh-brand" href="{p}index.html" aria-label="VRPC Ventareparacionpc, inicio">{BRAND_SVG}</a><p>Servicio técnico y PC Gaming a medida en L'Hospitalet de Llobregat.</p>
 <nav class="fh-nav" aria-label="Pie"><a href="{p}servicios.html">Servicios</a><a href="{p}pc-gaming.html">PC Gaming</a><a href="{p}sobre-mi.html">Sobre mí</a><a href="{p}opiniones.html">Opiniones</a><a href="{p}blog.html">Blog</a><a href="{p}ubicacion.html">Ubicación</a></nav>
-<div class="fh-soc"><a href="{WA_CITA}" rel="noopener" aria-label="WhatsApp">{ic("wa")}</a><a href="{TEL_LINK}" aria-label="Llamar">{ic("phone")}</a><a href="mailto:{MAIL}" aria-label="Correo">{ic("mail")}</a><a href="{p}ubicacion.html" aria-label="Ubicación">{ic("pin")}</a></div></div>
-<div class="fh-card"><p class="fh-h">Contacto</p><a class="fh-big" href="mailto:{MAIL}">{MAIL}</a><a class="fh-big" href="{TEL_LINK}">{TEL}</a>
+<div class="fh-soc"><a href="{WA_CITA}" rel="noopener" aria-label="WhatsApp">{ic("wa")}</a><a href="{TEL_LINK}" aria-label="Llamar">{ic("phone")}</a><a href="mailto:{MAIL}" data-open-contact aria-label="Abrir formulario de contacto">{ic("mail")}</a><a href="{p}ubicacion.html" aria-label="Ubicación">{ic("pin")}</a></div></div>
+<div class="fh-card"><p class="fh-h">Contacto</p><div class="fh-row"><a id="fh-mail" class="fh-big" href="mailto:{MAIL}" data-open-contact>{MAIL}</a>{copy_btn_html("fh-mail", f"Copiar correo {MAIL}")}</div><div class="fh-row"><a id="fh-tel" class="fh-big" href="{WA_CITA}" rel="noopener">{TEL}</a>{copy_btn_html("fh-tel", f"Copiar teléfono {TEL}")}</div>
 <address>{CALLE}<br>{CP} {CIUDAD}<br>Con cita previa</address><a class="btn" href="{WA_CITA}">{ic("wa")}Pedir cita por WhatsApp</a></div>
 <div class="fh-legal"><span>© 2026 VENTAREPARACIONPC</span><a href="{p}aviso-legal.html">Aviso legal</a><a href="{p}politica-de-cookies.html">Política de cookies</a></div></div></footer>"""
     if active == "index.html":
-        cta, foot = cta_h, foot_h
+        cta, foot = "", foot_h
     body_cls = ' class="solo"' if solo else ""
     return f"""<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">{base_head}
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="light dark"><script>try{{var t=localStorage.getItem("color-scheme");if(t==="light"||t==="dark")document.querySelector('meta[name="color-scheme"]').content=t;}}catch(e){{}}</script><meta name="referrer" content="strict-origin-when-cross-origin">{base_head}
 <title>{E(title)}</title><meta name="description" content="{E(desc)}"><meta name="robots" content="{robots}">
 {seo}
 {icons}<link rel="stylesheet" href="{p}assets/css/{"home" if active == "index.html" else "style"}.min.css">{extra_head}{SPEC_RULES}</head>
 <body{body_cls}>{skip}
-
-<header class="top"><div class="wrap top-in"><a class="brand" href="{p}index.html" aria-label="VRPC Ventareparacionpc, inicio"><img src="{p}assets/img/logo.svg" alt="VRPC Ventareparacionpc" width="140" height="42"></a>
+<div class="top-sentinel" aria-hidden="true"></div>
+<header class="top"><div class="wrap top-in"><a class="brand" href="{p}index.html" aria-label="VRPC Ventareparacionpc, inicio">{BRAND_SVG}</a>
 <button type="button" class="burger" aria-label="Abrir menú" aria-expanded="false" aria-controls="nav"><span></span><span></span><span></span></button>
 <nav id="nav" class="nav" aria-label="Principal">{nav}<a class="btn small mob-only" href="{WA_CITA}">{ic("cal")}Pedir cita</a></nav>
-<a class="btn small desk-only" href="{WA_CITA}">{ic("cal")}Pedir cita</a><div class="nav-ov" id="nav-ov" aria-hidden="true"></div></div></header>
-<div class="draft-tag" role="note">Borrador de diseño</div><main id="main">{body}</main>{"" if solo else cta}{"" if solo else foot}{"" if (solo or is_404) else MOBILE_BAR}<script src="{p}assets/js/main.js" defer></script></body></html>"""
+<div class="top-act">{theme_btn}<a class="btn small desk-only" href="{WA_CITA}">{ic("cal")}Pedir cita</a></div><div class="nav-ov" id="nav-ov" aria-hidden="true"></div></div></header>
+<main id="main">{body}</main>{"" if solo else cta}{"" if solo else foot}{"" if (solo or is_404) else MOBILE_BAR}{lb_dialog}{contact_dialog}<script src="{p}assets/js/main.js" defer></script></body></html>"""
 
 def head_band(crumbs, h1, sub=""):
     c = " <span>›</span> ".join(f'<a href="{h}">{t}</a>' if h else f"<span>{t}</span>" for h, t in crumbs)
@@ -582,13 +704,13 @@ def service_article(s):
         h += '<h2>Cómo funciona</h2><ol class="stepsl">' + "".join(f"<li>{x}</li>" for x in s["steps"]) + "</ol>"
     if s.get("note"):
         h += f'<p class="note">{s["note"]}</p>'
-    return (f'<section class="wrap sec two"><article class="card prose"><img class="cover" src="../{asset_img(s["img"])}" alt="{E(s["alt"])}" fetchpriority="high"{img_dims(s["img"])}>'
+    return (f'<section class="wrap sec two"><article class="card prose"><img class="cover" src="../{asset_img(s["img"])}" alt="{E(s["alt"])}" fetchpriority="high" style="view-transition-name:svc-{s["slug"]}"{img_dims(s["img"])}>'
             f'{facts}{h}</article>\n')
 
 def svc_card(s, p="", h="h3"):
     # h="h2" cuando la tarjeta cuelga directamente del h1 (la clase h3 conserva su tamaño visual)
     tag = f'<h2 class="h3">{s["t"]}</h2>' if h == "h2" else f"<h3>{s['t']}</h3>"
-    return f"""<a class="card svc" href="{p}servicio/{s['slug']}.html"><img src="{p}{asset_img(s['img'])}" alt="" loading="lazy"{img_dims(s['img'])}><div class="svc-t">{ic(s['icon'])}{tag}<p>{s['d']}</p><span class="more">Más información {ic("arrow")}</span></div></a>"""
+    return f"""<a class="card svc" href="{p}servicio/{s['slug']}.html"><img src="{p}{asset_img(s['img'])}" alt="" loading="lazy" style="view-transition-name:svc-{s['slug']}"{img_dims(s['img'])}><div class="svc-t">{ic(s['icon'])}{tag}<p>{s['d']}</p><span class="more">Más información {ic("arrow")}</span></div></a>"""
 
 def url_of(path):
     return SITE + "/" if path == "index.html" else f"{SITE}/{path}"
@@ -632,10 +754,20 @@ def build_css():
     (css / "home.min.css").write_text(min_css(base + "\n" + home), encoding="utf-8")
 
 
+def build_js():
+    js_src = ROOT / "src" / "js"
+    js_pub = PUB / "assets" / "js"
+    js_pub.mkdir(parents=True, exist_ok=True)
+    for name in ("main.js", "home.js"):
+        src_file = js_src / name
+        if src_file.exists():
+            shutil.copy2(src_file, js_pub / name)
+
+
 def responsive_imgs(h, sizes=None, eager=0):
-    """Añade srcset/sizes a las <img> de assets/img que tienen versiones reducidas (-wNNN.webp,
-    las genera tools/optimizar_imagenes.py). `sizes` fija el atributo sizes de todas; `eager` quita
-    loading="lazy" a las N primeras (las que se ven sin hacer scroll) y da prioridad a la primera."""
+    """Envuelve las <img> de assets/img en <picture> con fuente AVIF + srcset/sizes WebP
+    (generados por tools/optimizar_imagenes.py), añade decoding="async" a imágenes diferidas
+    y quita loading="lazy" a las `eager` primeras (dando fetchpriority="high" a la primera)."""
     n = {"i": 0}
     def rep(m):
         tag, pre, name = m.group(0), m.group(1), m.group(2)
@@ -644,25 +776,35 @@ def responsive_imgs(h, sizes=None, eager=0):
             tag = tag.replace(' loading="lazy"', "")
             if n["i"] == 1 and "fetchpriority" not in tag:
                 tag = tag.replace("<img ", '<img fetchpriority="high" ', 1)
+        if 'loading="lazy"' in tag and "decoding=" not in tag:
+            tag = tag.replace(' loading="lazy"', ' loading="lazy" decoding="async"', 1)
+        stem = name[:-5]
+        has_avif = (IMG / f"{stem}.avif").exists()
         if "srcset=" in tag:
             return tag
-        stem = name[:-5]
         vs = sorted(int(re.search(r"-w(\d+)\.webp$", p.name).group(1)) for p in IMG.glob(stem + "-w*.webp"))
         wm = re.search(r'\swidth="(\d+)"', tag)
-        if not vs or not wm:
-            return tag
-        parts = [f"{pre}assets/img/{stem}-w{w}.webp {w}w" for w in vs] + [f"{pre}assets/img/{name} {wm.group(1)}w"]
         sz = sizes or ("(max-width: 960px) 92vw, 560px" if 'fetchpriority="high"' in tag else "(max-width: 960px) 40vw, 300px")
-        return tag.replace(f'src="{pre}assets/img/{name}"', f'src="{pre}assets/img/{name}" srcset="{", ".join(parts)}" sizes="{sz}"', 1)
+        if vs and wm:
+            webp_parts = [f"{pre}assets/img/{stem}-w{w}.webp {w}w" for w in vs] + [f"{pre}assets/img/{name} {wm.group(1)}w"]
+            tag = tag.replace(f'src="{pre}assets/img/{name}"', f'src="{pre}assets/img/{name}" srcset="{", ".join(webp_parts)}" sizes="{sz}"', 1)
+            if has_avif:
+                avif_parts = [f"{pre}assets/img/{stem}-w{w}.avif {w}w" for w in vs] + [f"{pre}assets/img/{stem}.avif {wm.group(1)}w"]
+                return f'<picture><source type="image/avif" srcset="{", ".join(avif_parts)}" sizes="{sz}">{tag}</picture>'
+            return tag
+        if has_avif:
+            return f'<picture><source type="image/avif" srcset="{pre}assets/img/{stem}.avif">{tag}</picture>'
+        return tag
     return re.sub(r'<img [^>]*?src="((?:\.\./)?)assets/img/([^"/]+\.webp)"[^>]*>', rep, h)
 
 
-def write(path, content):
+def write(path, content, sitemap=True):
     if "%%URL%%" in content:   # página real: URL canónica, migas absolutas y entrada en el sitemap
         base = url_of(path)
         content = content.replace("%%URL%%", base)
         content = re.sub(r'"REL:([^"]*)"', lambda m: json.dumps(url_of(urljoin(f"{SITE}/{path}", m.group(1))[len(SITE) + 1:])), content)
-        SITEMAP.append(path)
+        if sitemap:
+            SITEMAP.append(path)
     f = PUB / path
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(content, encoding="utf-8")
@@ -675,6 +817,7 @@ def write_redirect(old, new):
 
 def build():
     build_css()
+    build_js()
     IMG.mkdir(parents=True, exist_ok=True)
     pcs = load_pcs()
     main_s = [s for s in SERVICES if s.get("main")]
@@ -696,7 +839,7 @@ def build():
 </figure>
 </div>
 <a class="scroll-cue" href="#pantalla-2" id="scrollCue" aria-label="Bajar a Servicio Técnico">Servicio Técnico<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a></section>
-""" + (ROOT / "src" / "templates" / "home_sections.html").read_text(encoding="utf-8") + reviews_home() + faq_block(["coste", "precio_antes", "plazo", "informado", "remota", "mejorar", "asesoramiento", "a_medida", "piezas", "cita"], home=True)
+""" + (ROOT / "src" / "templates" / "home_sections.html").read_text(encoding="utf-8") + jose_home() + reviews_home() + faq_block(["coste_home", "precio_antes", "plazo", "informado", "remota_home", "mejorar", "asesoramiento_home", "a_medida", "piezas_home", "cita"], home=True) + location_home() + '<button type="button" class="desk-up" id="desk-up" aria-label="Volver arriba"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg><span>Subir</span></button>'
     body = responsive_imgs(body)
     write("index.html", page("index.html", "VRPC · Reparación y PC Gaming en L'Hospitalet", "Servicio técnico, mantenimiento y PC Gaming a medida en L'Hospitalet de Llobregat. Pide cita previa.", body, "index.html", extra_head=negocio_ld() + '<script src="assets/js/home.js" defer></script>'))
 
@@ -710,15 +853,45 @@ def build():
 <aside class="card side"><h3>Pide cita</h3><p>Cuéntanos el modelo y lo que necesitas. Atendemos con cita previa en L'Hospitalet.</p><a class="btn" href="{wa(f"Hola, me interesa el servicio «{s['t']}» y quiero pedir cita.")}">{ic("cal")}Solicitar cita previa</a><a class="btn ghost" href="{TEL_LINK}">{ic("phone")}Llamar ahora</a></aside></section>""" + \
             ld({"@context": "https://schema.org", "@type": "Service", "name": s["t"], "serviceType": s["t"], "description": s["d"], "url": "%%URL%%",
                 "provider": {"@id": SITE + "/#negocio"}, "areaServed": {"@type": "City", "name": CIUDAD}})
+        body = responsive_imgs(body, sizes="min(92vw, 780px)", eager=1)
         write(f"servicio/{s['slug']}.html", page("", f"{s['t']} | VRPC", s.get("m", s["d"]), body, "servicios.html", 1, extra_head=negocio_ld(), img=asset_img(s["img"]), img_alt=s["alt"]))
 
     # ---- Trabajos realizados
-    body = head_band([("index.html", "Inicio"), (None, "Trabajos realizados")], "Trabajos realizados") + f"""<section class="wrap sec two"><div><h2>Limpieza interna de un PC Gaming</h2>
-<div class="ba-g"><figure class="card"><img src="assets/img/antes.webp" alt="Interior del PC con polvo acumulado" loading="lazy" data-zoom{img_dims("antes.webp")}><figcaption>{ic("alert","r")}Antes del mantenimiento{ic("zoom","z")}</figcaption></figure>
-<figure class="card"><img src="assets/img/despues.webp" alt="Interior del PC limpio" loading="lazy" data-zoom{img_dims("despues.webp")}><figcaption>{ic("check","g")}Después del mantenimiento{ic("zoom","z")}</figcaption></figure></div>
-<p class="muted">Las fotos muestran el interior del equipo antes y después de retirar el polvo acumulado. Pulsa en cualquiera para ampliarla.</p></div>
-<aside><div class="card side"><h3>Pide cita para tu equipo</h3><p>Cuéntanos el modelo y lo que necesitas. Atendemos con cita previa en L'Hospitalet.</p><a class="btn" href="{wa("Hola, quiero pedir cita para revisar mi equipo.")}">{ic("cal")}Solicitar cita previa</a><a class="btn ghost" href="{TEL_LINK}">{ic("phone")}Llamar ahora</a></div>
-<div class="card side"><h3>Servicio de este trabajo</h3><a class="more row" href="servicio/mantenimiento-pc-gaming.html">Mantenimiento {ic("arrow")}</a></div></aside></section>""" + casos_block()
+    body = head_band([("index.html", "Inicio"), (None, "Trabajos realizados")], "Trabajos realizados", "Mantenimiento real en el taller y casos contados por clientes en L'Hospitalet.") + f"""<section class="wrap sec ba-sec"><article class="card ba-showcase">
+<div class="ba-media">
+<div class="ba-cmp" data-ba-compare style="--pos: 50%; --p: 0.5">
+<div class="ba-stage">
+<div class="ba-layer ba-before"><img src="assets/img/antes.webp" alt="Interior del PC con polvo acumulado antes del mantenimiento" fetchpriority="high"{img_dims("antes.webp")}><span class="ba-tag ba-tag-l">{ic("alert","r")}Antes</span></div>
+<div class="ba-layer ba-after"><img src="assets/img/despues.webp" alt="Interior del PC limpio después del mantenimiento" fetchpriority="high"{img_dims("despues.webp")}><span class="ba-tag ba-tag-r">{ic("check","g")}Después</span></div>
+<div class="ba-divider" aria-hidden="true"><span class="ba-knob">↔</span></div>
+<input type="range" id="ba-range" class="ba-range" min="0" max="100" value="50" aria-label="Comparar antes y después del mantenimiento" aria-valuetext="50 % después, 50 % antes">
+</div>
+<div class="ba-foot">
+<span class="ba-hint">Arrastra <strong>↔</strong> para comparar</span>
+<div class="ba-foot-act">
+<button type="button" class="ba-zbtn zoom-btn" data-zoom-src="assets/img/antes.webp" data-zoom-alt="Interior del PC con polvo acumulado antes del mantenimiento">{ic("zoom")}Antes</button>
+<button type="button" class="ba-zbtn zoom-btn" data-zoom-src="assets/img/despues.webp" data-zoom-alt="Interior del PC limpio después del mantenimiento">{ic("zoom")}Después</button>
+</div>
+</div>
+</div>
+</div>
+<div class="ba-info">
+<p class="kicker">Mantenimiento real en taller</p>
+<h2>Limpieza interna de un PC Gaming</h2>
+<p>Retirada del polvo acumulado y puesta a punto interior para recuperar el flujo de aire, bajar temperaturas y alargar la vida de los componentes.</p>
+<ul class="list ba-pts">
+<li>Limpieza profunda, pasta térmica y puesta a punto sin volcar tus datos.</li>
+<li>Mantenimiento {_tarifa("mantenimiento-pc-gaming", "Precio")} · plazo aproximado desde 24 horas.</li>
+<li>Atención directa con cita previa en L'Hospitalet de Llobregat.</li>
+</ul>
+<div class="btns">
+<a class="btn" href="{wa("Hola, quiero pedir cita para revisar mi equipo.")}">{ic("cal")}Solicitar cita previa</a>
+<a class="btn ghost" href="{TEL_LINK}">{ic("phone")}{TEL}</a>
+<a class="more" href="servicio/mantenimiento-pc-gaming.html">Ver servicio de mantenimiento {ic("arrow")}</a>
+</div>
+</div>
+</article></section>""" + casos_block()
+    body = responsive_imgs(body, sizes="(max-width: 900px) calc(100vw - 42px), 480px", eager=2)
     write("trabajos-realizados.html", page("", "Trabajos realizados | VRPC", "Trabajos realizados en el taller: antes y después de una limpieza interna y casos de reparación contados por los clientes.", body, "trabajos-realizados.html"))
 
     # ---- Opiniones
@@ -727,30 +900,144 @@ def build():
 <aside class="card side"><h2 class="h3">Conoce el taller</h2><a class="more row" href="trabajos-realizados.html">Trabajos realizados {ic("arrow")}</a><a class="more row" href="ubicacion.html">Ubicación {ic("arrow")}</a><a class="more row" href="contacto.html">Contacto {ic("arrow")}</a></aside></section>"""
     write("opiniones.html", page("", "Opiniones de clientes | VRPC", "Opiniones de clientes de VENTAREPARACIONPC en Google.", body, "opiniones.html"))
 
-    # ---- Sobre mí (solo hechos comprobados; lo que falta va marcado como PENDIENTE hasta confirmarlo con Jose)
-    body = head_band([("index.html", "Inicio"), (None, "Sobre mí")], "Sobre mí", "Quién está detrás de VRPC y cómo trabaja.") + f"""<section class="wrap sec two"><article class="card prose"><h2>José, técnico informático en L'Hospitalet</h2>
-<p>VRPC es el taller de José en L'Hospitalet de Llobregat: reparación y mantenimiento de ordenadores, montaje de PC Gaming a medida, actualizaciones y asesoramiento de compra. Se atiende con cita previa.</p>
-<p><mark class="pend">[PENDIENTE: trayectoria de Jose (años de experiencia, formación, cómo empezó) y foto — a confirmar con él]</mark></p>
-<h2>Cómo trabaja</h2>
-<ul class="list"><li>Explica cada paso: qué le pasa al equipo, qué hace falta y cuánto cuesta, y pide autorización antes de seguir.</li>
-<li>Mantiene informado al cliente durante la reparación, con fotos y mensajes.</li>
-<li>Plazos cortos: muchas reparaciones se entregan en uno o dos días.</li></ul>
-<p class="muted">Resumen de lo que más repiten los clientes en sus <a href="opiniones.html">reseñas de Google</a> ({E(RES['nota'])} sobre 5, {E(RES['total'])} opiniones a fecha de {E(RES['fecha'])}).</p></article>
-<aside class="card side"><h2 class="h3">Habla con José</h2><p>Cuéntale qué le pasa a tu equipo y te orienta antes de traerlo.</p><a class="btn" href="{wa("Hola, quiero consultar qué le pasa a mi equipo antes de llevarlo.")}">{ic("wa")}Pedir cita por WhatsApp</a><a class="btn ghost" href="{TEL_LINK}">{ic("phone")}Llamar ahora</a><a class="more row" href="opiniones.html">Ver opiniones de clientes {ic("arrow")}</a><a class="more row" href="trabajos-realizados.html">Trabajos realizados {ic("arrow")}</a></aside></section>"""
-    write("sobre-mi.html", page("", "Sobre mí | VRPC", "Conoce a José, el técnico informático de VRPC en L'Hospitalet de Llobregat, y cómo trabaja.", body, "sobre-mi.html", extra_head=negocio_ld()))
+    # ---- Sobre mí: Manifiesto Split definitivo con bloque biográfico dedicado a José
+    JOSE_BIO = {
+        "rol": "Técnico informático · Fundador de VRPC",
+        "foto": "ASESORAMIENTO-COMPRA-PC---8.webp",
+        "foto_alt": "Asesoramiento y configuración de PC a medida en VRPC",
+        "foto_pend": "[PENDIENTE: retrato real de José en el taller]",
+        "experiencia": "[PENDIENTE: años de experiencia en soporte y hardware]",
+        "intro_real": "VRPC es el taller personal de José en L'Hospitalet de Llobregat: reparación y mantenimiento de ordenadores, montaje de PC Gaming a medida, actualizaciones y asesoramiento de compra con cita previa.",
+        "intro_bio": "[PENDIENTE: breve historia de cómo empezó José con la informática, qué le apasiona del hardware y por qué abrió su propio taller]",
+        "etapas": (
+            ("Inicios y formación", "[PENDIENTE: estudios, formación técnica o primeros pasos en informática y electrónica]", False),
+            ("Experiencia previa", "[PENDIENTE: trabajos anteriores o entornos de soporte técnico en los que se curtió]", False),
+            ("Especialización en hardware y PC Gaming", "[PENDIENTE: paso a diagnósticos a nivel de componente, refrigeración avanzada y montajes a medida]", False),
+            ("Actualidad · Taller VRPC", f"Atención directa con cita previa en L'Hospitalet de Llobregat, respaldada por {RES['nota']} sobre 5 en {RES['total']} reseñas de Google (a fecha de {RES['fecha']}).", True),
+        ),
+        "especialidades": (
+            "Diagnóstico de sobremesa y portátiles",
+            "PC Gaming a medida",
+            "Mantenimiento térmico y líquida",
+            "BIOS y averías de placa base",
+            "Asesoramiento sin compromiso",
+        ),
+    }
+
+    def quote_literal(autor, fragmento):
+        r = next(x for x in RESENAS if x["autor"] == autor)
+        assert fragmento in r["texto"], f"SOBRE MI: el fragmento no es literal en la reseña de {autor}: {fragmento!r}"
+        return autor, r["fecha"], fragmento
+
+    def crumbs_only(crumbs):
+        c = " <span>›</span> ".join(f'<a href="{h}">{t}</a>' if h else f"<span>{t}</span>" for h, t in crumbs)
+        items = [dict({"@type": "ListItem", "position": i + 1, "name": html.unescape(t)}, **({"item": "REL:" + h} if h else {}))
+                 for i, (h, t) in enumerate(crumbs)]
+        bc = ld({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": items})
+        return f'<nav class="crumbs" aria-label="Migas">{c}</nav>{bc}'
+
+    wa_jose = wa("Hola, quiero consultar qué le pasa a mi equipo antes de llevarlo.")
+    ab_crumbs = crumbs_only([("index.html", "Inicio"), (None, "Sobre mí")])
+    q_marco = quote_literal("Marco Antonio", "Me montó la PC perfectamente y además me explicó todo con mucha paciencia. Fue muy amable, atento y profesional en todo momento.")
+    q_xiny = quote_literal("Xiny", "En todo momento me mantuvo informada, tanto de los procedimientos como de los precios que iban a costar dichos servicios y pidiendo la autorización para ello, por lo que fue bastante transparente.")
+    q_fran = quote_literal("Francisco D.", "Estuve informado durante todo el proceso de todo lo que se iba realizando, con buenas explicaciones y fotos.")
+    q_ben = quote_literal("Ben GS", "No solo te ayuda con el software sino que te aconseja y te enseña para el futuro.")
+    q_hodei = quote_literal("Hodei A.", "Era Domingo y me atendió en seguida. Era un arreglo complicado, con alguna soldadura en la placa base.")
+
+    etapas_html = "".join(
+        f'<li{" class=\"is-now\"" if real else ""}><h3>{E(etapa)}</h3><p>{E(desc) if real else f"<mark class=\"pend\">{E(desc)}</mark>"}</p></li>'
+        for etapa, desc, real in JOSE_BIO["etapas"]
+    )
+    tags_html = "".join(f"<li>{E(tag)}</li>" for tag in JOSE_BIO["especialidades"])
+
+    def qitem_html(tag, q, lead=False):
+        autor, fecha, txt = q
+        cls = "card ab-qitem ab-qitem-lead" if lead else "card ab-qitem"
+        return f'<article class="{cls}"><p class="ab-qtag">{E(tag)}</p><blockquote><p>«{E(txt)}»</p></blockquote><p class="muted">{E(autor)} · {E(fecha)} · reseña en Google</p></article>'
+
+    body = f"""<section class="ab-mesh-wrap"><div class="wrap">
+{ab_crumbs}
+<p class="ab-mesh-tag">L'Hospitalet de Llobregat · Taller VRPC</p>
+</div></section>
+
+<section class="wrap sec ab-split">
+<aside class="card ab-profile-card">
+<img class="ab-profile-img" src="{asset_img(JOSE_BIO["foto"])}" alt="{E(JOSE_BIO["foto_alt"])}" fetchpriority="high"{img_dims(JOSE_BIO["foto"])}>
+<p class="ab-pend ab-photo-pend"><mark class="pend">{E(JOSE_BIO["foto_pend"])}</mark></p>
+<div class="ab-profile-b">
+<h2>José</h2>
+<p class="ab-role">{E(JOSE_BIO["rol"])}</p>
+<dl class="ab-facts">
+<div><dt>Taller</dt><dd>L'Hospitalet · cita previa</dd></div>
+<div><dt>Valoración</dt><dd><a class="ab-rate-link" href="opiniones.html">{ic("star")}<strong>{E(RES["nota"])} / 5</strong> ({E(RES["total"])} reseñas)</a></dd></div>
+<div><dt>Experiencia</dt><dd><mark class="pend">{E(JOSE_BIO["experiencia"])}</mark></dd></div>
+</dl>
+<p class="ab-place">{ic("pin")}<span>{CALLE} · {CP} {CIUDAD}</span></p>
+<div class="ab-tel-row"><span class="muted">Tel.: <strong id="ab3-tel">{TEL}</strong></span>{copy_btn_html("ab3-tel", f"Copiar teléfono {TEL}")}</div>
+<div class="ab-profile-btns">
+<a class="btn" href="{wa_jose}">{ic("wa")}Pedir cita por WhatsApp</a>
+<button type="button" class="btn ghost" data-open-contact>{ic("mail")}Abrir formulario</button>
+</div>
+</div>
+</aside>
+
+<div class="ab-manifesto">
+<h1>Un taller donde entiendes qué le pasa a tu ordenador antes de gastar un euro</h1>
+<p class="ab-lead">{E(JOSE_BIO["intro_real"])}</p>
+<p class="ab-bio-intro"><mark class="pend">{E(JOSE_BIO["intro_bio"])}</mark></p>
+
+<section class="ab-man-sec" aria-labelledby="ab-bio-h">
+<h2 id="ab-bio-h">Quién es José y a qué se ha dedicado</h2>
+<ol class="ab-bio-timeline">{etapas_html}</ol>
+<h3 class="ab-subh">En qué está especializado</h3>
+<ul class="ab-tags">{tags_html}</ul>
+</section>
+
+<section class="ab-man-sec" aria-labelledby="ab-diff-h">
+<h2 id="ab-diff-h">Lo que marca la diferencia en el día a día</h2>
+<dl class="ab-diff">
+<div><dt>Dejar el equipo a ciegas</dt><dd><strong>Revisión delante de ti:</strong> comprobáis juntos qué ocurre y qué opciones hay antes de presupuestar ni empezar.</dd></div>
+<div><dt>Cambiar por cambiar</dt><dd><strong>Aprovechar lo reutilizable:</strong> busca la solución más sensata adaptándose a las piezas que siguen rindiendo bien.</dd></div>
+<div><dt>Silencio hasta la entrega</dt><dd><strong>Información con fotos y mensajes:</strong> te enseña lo que necesita el equipo y cada avance mientras está en el taller.</dd></div>
+<div><dt>Arreglo rápido y olvidar</dt><dd><strong>Pruebas y criterio de futuro:</strong> optimización térmica/software, test de estrés y consejos prácticos para cuidar tu PC.</dd></div>
+</dl>
+</section>
+
+<section class="ab-man-sec" aria-labelledby="ab-voices-h">
+<h2 id="ab-voices-h">Respaldado por lo que cuentan los clientes</h2>
+<p class="muted ab-voices-sub">Fragmentos literales de reseñas en Google (a fecha de {E(RES["fecha"])}).</p>
+<div class="ab-man-quotes">
+{qitem_html("Paciencia y trato cercano", q_marco, lead=True)}
+{qitem_html("Transparencia y autorización previa", q_xiny)}
+{qitem_html("Comunicación constante con fotos", q_fran)}
+{qitem_html("Consejo para el futuro", q_ben)}
+{qitem_html("Averías exigentes", q_hodei)}
+</div>
+</section>
+
+<div class="ab-links"><a class="more row" href="trabajos-realizados.html">Ver limpieza antes y después en el taller {ic("arrow")}</a><a class="more row" href="opiniones.html">Leer las {E(RES["total"])} opiniones en Google {ic("arrow")}</a><a class="more row" href="servicios.html">Explorar todos los servicios {ic("arrow")}</a></div>
+</div>
+</section>"""
+    body = responsive_imgs(body, sizes="(max-width: 960px) calc(100vw - 42px), 340px", eager=1)
+    write("sobre-mi.html", page("", "Sobre mí | VRPC", "Conoce a José, su trayectoria al frente de VRPC en L'Hospitalet de Llobregat y cómo trabaja.", body, "sobre-mi.html", extra_head=negocio_ld()))
 
     # ---- PC Gaming
-    cards ="".join(f"""<a class="card pc" href="pc/{c['slug']}.html" data-brand="{c['brand']}" data-t="{E(c['title'].lower())}" data-price="{int(c['price'].replace('.', ''))}"><img src="{asset_img(c['img'])}" alt="" loading="lazy"{img_dims(c['img'])}><div class="pc-b"><span class="brand-tag {c['brand'].lower()}">{c['brand'].upper() if c['brand']=='Intel' else 'AMD'}</span><h2 class="h3">{E(c['title'])}</h2><p class="pc-price">{c['price']} €</p><span class="more">Ver ficha {ic("arrow")}</span></div></a>""" for c in pcs)
-    body = head_band([("index.html", "Inicio"), (None, "PC Gaming a medida")], "PC Gaming a medida", "Explora las configuraciones AMD e Intel de VRPC. Montamos los equipos bajo pedido.") + f"""<section class="wrap sec"><div class="filters" id="filters"><button type="button" class="chip on" data-f="all">Todos</button><button type="button" class="chip" data-f="AMD">AMD Ryzen</button><button type="button" class="chip" data-f="Intel">Intel</button></div>
-<div class="searchrow"><label for="q">Buscar</label><div><input id="q" type="search" placeholder="Por ejemplo, Ryzen 7 o RTX 5070"><span id="count" aria-live="polite">{len(pcs)} resultados</span></div></div>
-<div class="sortrow" id="sortrow" hidden><label for="orden">Ordenar</label><select id="orden"><option value="">Orden habitual</option><option value="asc">Precio: de menor a mayor</option><option value="desc">Precio: de mayor a menor</option></select></div>
+    cards ="".join(f"""<a class="card pc" href="pc/{c['slug']}.html" data-brand="{c['brand']}" data-t="{E(c['title'].lower())}" data-price="{int(c['price'].replace('.', ''))}"><img src="{asset_img(c['img'])}" alt="" loading="lazy" style="view-transition-name:pc-{c['slug']}"{img_dims(c['img'])}><div class="pc-b"><span class="brand-tag {c['brand'].lower()}">{c['brand'].upper() if c['brand']=='Intel' else 'AMD'}</span><h2 class="h3">{E(c['title'])}</h2><p class="pc-price">{c['price']} €</p><span class="more">Ver ficha {ic("arrow")}</span></div></a>""" for c in pcs)
+    body = head_band([("index.html", "Inicio"), (None, "PC Gaming a medida")], "PC Gaming a medida", "Explora las configuraciones AMD e Intel de VRPC. Montamos los equipos bajo pedido.") + f"""<section class="wrap sec"><search class="catalog-tools" aria-label="Filtrar y ordenar equipos PC Gaming"><div class="filters" id="filters"><button type="button" class="chip on" data-f="all" aria-pressed="true">Todos</button><button type="button" class="chip" data-f="AMD" aria-pressed="false">AMD Ryzen</button><button type="button" class="chip" data-f="Intel" aria-pressed="false">Intel</button></div>
+<div class="searchrow"><label for="q">Buscar</label><div><input id="q" type="search" placeholder="Por ejemplo, Ryzen 7 o RTX 5070"><span id="count" role="status">{len(pcs)} resultados</span></div></div>
+<div class="sortrow" id="sortrow" hidden><label for="orden">Ordenar</label><select id="orden" name="orden"><option value="">Orden habitual</option><option value="asc">Precio: de menor a mayor</option><option value="desc">Precio: de mayor a menor</option></select></div></search>
 <p class="muted pc-note">Precios de referencia (última actualización conocida: <span class="nw">31-07-26</span>). Confirma disponibilidad y plazo de entrega al pedir cita.</p>
-<div class="g4" id="grid">{cards}</div></section>"""
+<div class="g4" id="grid">{cards}</div>
+<div id="grid-empty" class="card empty-state" hidden>
+<h2>No hay equipos con esos filtros</h2>
+<p>Prueba a limpiar la búsqueda o cuéntanos qué presupuesto y uso tienes para montarte un PC Gaming a medida.</p>
+<div class="btns"><button type="button" class="btn ghost" id="grid-reset">Ver todos los equipos</button><button type="button" class="btn" data-open-contact data-contact-topic="PC Gaming a medida">{ic("mail")}Pedir PC Gaming a medida</button></div>
+</div></section>"""
     body = responsive_imgs(body, sizes="(max-width: 480px) calc(100vw - 62px), (max-width: 960px) calc(50vw - 49px), min(22vw, 385px)", eager=4)
     write("pc-gaming.html", page("", "PC Gaming a medida | VRPC", "Configuraciones de PC Gaming AMD Ryzen e Intel montadas bajo pedido en L'Hospitalet.", body, "pc-gaming.html"))
     for c in pcs:
-        specs = [x.strip() for x in re.split(r"\.\s+", c["desc"]) if x.strip()]
-        body = head_band([("../index.html", "Inicio"), ("../pc-gaming.html", "PC Gaming"), (None, E(c["title"]))], E(c["title"])) + f"""<section class="wrap sec two"><article class="card prose"><img class="cover contain" src="../{asset_img(c['img'])}" alt="Caja del equipo {E(c['title'])}" fetchpriority="high"{img_dims(c['img'])}>
+        specs = [x.strip() for x in re.split(r"(?<!\b[A-Z])\.\s+", c["desc"]) if x.strip()]
+        body = head_band([("../index.html", "Inicio"), ("../pc-gaming.html", "PC Gaming"), (None, E(c["title"]))], E(c["title"])) + f"""<section class="wrap sec two"><article class="card prose"><img class="cover contain" src="../{asset_img(c['img'])}" alt="Caja del equipo {E(c['title'])}" fetchpriority="high" style="view-transition-name:pc-{c['slug']}"{img_dims(c['img'])}>
 <p class="price">{c['price']} € <small>precio sin descuento</small></p><ul class="list">{"".join(f"<li>{E(x.rstrip('.'))}</li>" for x in specs)}</ul>
 <ul class="list"><li>Montaje bajo pedido</li><li>Windows 11 Pro licencia oficial (según configuración)</li></ul><p class="muted">Precios de referencia (última actualización conocida: 31-07-26). Confirma disponibilidad y plazo de entrega al pedir cita.</p></article>
 <aside class="card side"><h2 class="h3">Pide cita para este equipo</h2><p>Te confirmamos precio, plazo de entrega y posibles cambios de componentes.</p><a class="btn" href="{wa(f"Hola, me interesa el equipo {c['title']} ({c['price']} €). ¿Está disponible?")}">{ic("wa")}Consultar por WhatsApp</a><a class="btn ghost" href="{TEL_LINK}">{ic("phone")}Llamar ahora</a></aside></section>"""
@@ -761,25 +1048,27 @@ def build():
         write(f"pc/{c['slug']}.html", page("", pc_title, trim_meta(c["desc"]), body, "pc-gaming.html", 1, img=asset_img(c["img"]), img_alt=f"Caja del equipo {c['title']}"))
 
     # ---- Blog
-    bc = "".join(f"""<a class="card post" href="blog/{b['slug']}.html"><img src="{asset_img(b['img'])}" alt="" loading="lazy"{img_dims(b['img'])}><div class="pc-b"><span class="cat">{b['cat']}</span><h2 class="h3">{b['t']}</h2><p>{b['d']}</p></div></a>""" for b in BLOG)
+    bc = "".join(f"""<a class="card post" href="blog/{b['slug']}.html"><img src="{asset_img(b['img'])}" alt="" loading="lazy" style="view-transition-name:post-{b['slug']}"{img_dims(b['img'])}><div class="pc-b"><span class="cat">{b['cat']}</span><h2 class="h3">{b['t']}</h2><p>{b['d']}</p></div></a>""" for b in BLOG)
     body = head_band([("index.html", "Inicio"), (None, "Blog")], "Blog", "Guías de VRPC para cuidar, mejorar y entender tu PC Gaming.") + f'<section class="wrap sec"><div class="g3">{bc}</div></section>'
+    body = responsive_imgs(body, sizes="(max-width: 760px) calc(100vw - 42px), (max-width: 960px) 45vw, 30vw", eager=3)
     write("blog.html", page("", "Blog | VRPC", "Guías para cuidar, mejorar y entender tu PC Gaming.", body, "blog.html"))
     for b in BLOG:
         more = "".join(f'<a class="more row" href="{o["slug"]}.html">{o["t"]} {ic("arrow")}</a>' for o in BLOG if o is not b)
         secs = "".join(f"<h2>{h}</h2><p>{t}</p>" for h, t in b["sections"])
-        body = head_band([("../index.html", "Inicio"), ("../blog.html", "Blog"), (None, b["cat"])], b["t"], b["d"]) + f"""<section class="wrap sec two"><article class="card prose"><img class="cover" src="../{asset_img(b['img'])}" alt="{E(b['alt'])}" fetchpriority="high"{img_dims(b['img'])}>{secs}<p><a class="btn" href="{wa(f"Hola, he leído la guía «{b['t']}» y quiero consultar por mi equipo.")}">{ic("cal")}Solicitar cita previa</a></p></article><aside class="card side"><h3>Más guías</h3>{more}</aside></section>""" + \
+        body = head_band([("../index.html", "Inicio"), ("../blog.html", "Blog"), (None, b["cat"])], b["t"], b["d"]) + f"""<section class="wrap sec two"><article class="card prose"><img class="cover" src="../{asset_img(b['img'])}" alt="{E(b['alt'])}" fetchpriority="high" style="view-transition-name:post-{b['slug']}"{img_dims(b['img'])}>{secs}<p><a class="btn" href="{wa(f"Hola, he leído la guía «{b['t']}» y quiero consultar por mi equipo.")}">{ic("cal")}Solicitar cita previa</a></p></article><aside class="card side"><h3>Más guías</h3>{more}</aside></section>""" + \
             ld({"@context": "https://schema.org", "@type": "BlogPosting", "headline": b["t"], "description": b["d"],
                 "image": f"{SITE}/{asset_img(b['img'])}", "url": "%%URL%%",
                 "mainEntityOfPage": {"@type": "WebPage", "@id": "%%URL%%"}, "inLanguage": "es",
                 "author": {"@id": SITE + "/#negocio"}, "publisher": {"@id": SITE + "/#negocio"}})
+        body = responsive_imgs(body, sizes="min(92vw, 780px)", eager=1)
         write(f"blog/{b['slug']}.html", page("", f"{b['t']} | Blog VRPC", b["d"], body, "blog.html", 1, extra_head=negocio_ld(), img=asset_img(b["img"]), og_type="article", img_alt=b["alt"]))
 
     # ---- Contacto / ubicación / legales
-    body = head_band([("index.html", "Inicio"), (None, "Contacto")], "Contacto", "Contacta con VRPC para concertar una cita antes de traer tu ordenador.") + f"""<section class="wrap sec"><div class="g2"><div class="card box"><h2>Pide cita</h2><p>Ten a mano el modelo del equipo y una descripción de la avería o de la mejora que quieres hacer.</p><div class="btns"><a class="btn" href="{wa(chr(10).join(["Hola, quiero pedir cita.", "Equipo (modelo): ", "Qué le pasa o qué quiero mejorar: "]))}">{ic("wa")}Pedir cita por WhatsApp</a><a class="btn ghost" href="{TEL_LINK}">{ic("phone")}{TEL}</a></div></div>
-<div class="card box"><h2>Cómo llegar</h2><p>{DIR}<br>Atención con cita previa.</p><a class="btn ghost" href="{MAPS}" rel="noopener">{ic("pin")}Abrir mapa</a></div>
-<div class="card box"><h2>Correo</h2><p><a href="mailto:{MAIL}">{MAIL}</a></p></div></div></section>""" + faq_block(["precio_antes", "plazo", "remota", "pago"])
+    body = head_band([("index.html", "Inicio"), (None, "Contacto")], "Contacto", "Contacta con VRPC para concertar una cita antes de traer tu ordenador.") + f"""<section class="wrap sec"><div class="g2"><div class="card box"><h2>Pide cita</h2><p>Ten a mano el modelo del equipo y una descripción de la avería o de la mejora que quieres hacer.</p><div class="btns"><a class="btn" href="{wa(chr(10).join(["Hola, quiero pedir cita.", "Equipo (modelo): ", "Qué le pasa o qué quiero mejorar: "]))}">{ic("wa")}Pedir cita por WhatsApp</a><a class="btn ghost" href="{TEL_LINK}">{ic("phone")}{TEL}</a></div><div class="fh-row ct-copy-tel"><span class="muted">Teléfono: <strong id="ct-tel">{TEL}</strong></span>{copy_btn_html("ct-tel", f"Copiar teléfono {TEL}")}</div></div>
+<div class="card box"><h2>Cómo llegar</h2><p>{DIR}<br>Atención con cita previa.</p><a class="btn ghost" href="{E(MAPS)}" rel="noopener">{ic("pin")}Abrir mapa</a></div>
+<div class="card box"><h2>Correo</h2><div class="fh-row"><a id="ct-mail" class="fh-big" href="mailto:{MAIL}">{MAIL}</a>{copy_btn_html("ct-mail", f"Copiar correo {MAIL}")}</div><div class="btns"><button type="button" class="btn ghost" data-open-contact>{ic("mail")}Abrir formulario de consulta</button></div></div></div></section>""" + faq_block(["precio_antes", "plazo", "remota", "pago"])
     write("contacto.html", page("", "Contacto | VRPC", "Contacto y cita previa en VENTAREPARACIONPC, L'Hospitalet de Llobregat.", body, "contacto.html", extra_head=negocio_ld()))
-    body = head_band([("index.html", "Inicio"), (None, "Ubicación")], "Ubicación") + f'<section class="wrap sec"><div class="card box"><p>{DIR}</p><p>Atención con cita previa. Teléfono: <a href="{TEL_LINK}">{TEL}</a></p><a class="btn" href="{MAPS}" rel="noopener">{ic("pin")}Abrir mapa</a></div></section>'
+    body = head_band([("index.html", "Inicio"), (None, "Ubicación")], "Ubicación") + f'<section class="wrap sec"><div class="card box"><p>{DIR}</p><p>Atención con cita previa. Teléfono: <a href="{TEL_LINK}">{TEL}</a></p><a class="btn" href="{E(MAPS)}" rel="noopener">{ic("pin")}Abrir mapa</a></div></section>'
     write("ubicacion.html", page("", "Ubicación | VRPC", "Dónde está VentaReparacionPC: Carrer de les Aigües del Llobregat, 115, interior, 08906 L'Hospitalet de Llobregat. Atención con cita previa.", body, extra_head=negocio_ld()))
     # Textos legales: ver tools/legal.py (datos del titular en DATOS; lo que falte sale marcado como PENDIENTE)
     legal.PENDIENTES.clear()
@@ -793,8 +1082,22 @@ def build():
            '<div class="btns"><a class="btn" href="index.html">Ir al inicio</a><a class="btn ghost" href="servicios.html">Servicios</a><a class="btn ghost" href="pc-gaming.html">PC Gaming</a><a class="btn ghost" href="blog.html">Blog</a><a class="btn ghost" href="contacto.html">Contacto</a></div></div></section>'
     write("404.html", page("", "Página no encontrada | VRPC", "La página solicitada no existe en VentaReparacionPC.", body, is_404=True))
 
-    # logo
-    write("assets/img/logo.svg", '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 42" width="140" height="42"><text x="0" y="29" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-style="italic" font-size="32" fill="#1d4fb8">VRPC</text><text x="1" y="40" font-family="Arial,sans-serif" font-weight="700" font-size="7.5" letter-spacing="1" fill="#0f2a5c">VENTAREPARACIONPC</text></svg>')
+    # logo independiente de fuentes del sistema + manifest.webmanifest
+    write("assets/img/logo.svg", f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 42" width="140" height="42" color="#1d5fd1">{LOGO_PATHS.replace("var(--brand-sub, #0f2a5c)", "#0f2a5c")}</svg>')
+    write("manifest.webmanifest", json.dumps({
+        "name": "VentaReparacionPC",
+        "short_name": "VRPC",
+        "description": "Servicio técnico, mantenimiento y PC Gaming a medida en L'Hospitalet de Llobregat.",
+        "start_url": "./index.html",
+        "display": "standalone",
+        "background_color": "#f6f9ff",
+        "theme_color": "#1d5fd1",
+        "lang": "es",
+        "icons": [
+            {"src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+            {"src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+        ],
+    }, ensure_ascii=False, indent=2))
     # ---- redirecciones desde las URLs antiguas, sitemap y robots
     redirects = dict(REDIRECTS)
     for c in pcs:
@@ -804,14 +1107,29 @@ def build():
     redirects.setdefault("ryzen-7-7800x3d-rtx5070-32-gb-1-tb-r.l.-a.html", "pc/ryzen-7-7800x3d-rtx5070-32-gb-1-tb-r-l.html")
     for old, new in redirects.items():
         write_redirect(old, new)
+    def _has_pendiente(val):
+        if isinstance(val, str):
+            return "[PENDIENTE:" in val
+        if isinstance(val, dict):
+            return any(_has_pendiente(v) for v in val.values())
+        if isinstance(val, (list, tuple, set)):
+            return any(_has_pendiente(v) for v in val)
+        return False
+
     legales = {"aviso-legal.html", "politica-de-cookies.html"} if legal.PENDIENTES else set()   # con datos pendientes: fuera del sitemap
+    sobre_mi_pend = _has_pendiente(JOSE_BIO)
+    if sobre_mi_pend:
+        legales.add("sobre-mi.html")
     urls = "".join(f"<url><loc>{url_of(x)}</loc></url>\n" for x in SITEMAP if x not in legales)
     if legal.PENDIENTES:
         print("AVISO legal: faltan datos del titular en tools/legal.py ->", ", ".join(legal.PENDIENTES))
+    if sobre_mi_pend:
+        print("AVISO sobre-mi: faltan datos de José en JOSE_BIO (excluida de sitemap.xml)")
     if not RESENAS or not RES["fecha"] or not RES["escribir"]:
         print("AVISO reseñas: pendiente en build.py -> " + ", ".join(k for k, v in (("RESENAS (textos reales)", RESENAS), ("RES['fecha']", RES["fecha"]), ("RES['escribir']", RES["escribir"])) if not v))
     write("sitemap.xml", f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n')
     write("robots.txt", f"User-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n")
+    write(".nojekyll", "", sitemap=False)
     print("ok", len(pcs), "PCs ·", len(SITEMAP), "páginas ·", len(redirects), "redirecciones ·", "INDEXABLE" if INDEXAR else "noindex")
 
 if __name__ == "__main__":

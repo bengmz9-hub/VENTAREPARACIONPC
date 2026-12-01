@@ -1,0 +1,22 @@
+{
+  "name": "VentaReparacionPC",
+  "short_name": "VRPC",
+  "description": "Servicio técnico, mantenimiento y PC Gaming a medida en L'Hospitalet de Llobregat.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6f9ff",
+  "theme_color": "#1d5fd1",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

@@ -1,237 +1,394 @@
-/* Portada VRPC · navbar al hacer scroll, cortina de la Pantalla 2, montaje y resaltado de la Pantalla 3 */
-(function () {
-      var topBar = document.querySelector('.top');
-      var s2 = document.getElementById('pantalla-2');
-      var cue = document.getElementById('scrollCue');
-      if (!s2) return;
+(() => {
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const desktop = window.matchMedia('(min-width: 961px)');
+  const s2 = document.getElementById('pantalla-2');
+  const cue = document.getElementById('scrollCue');
+  const sentinel = document.querySelector('.top-sentinel');
 
-      /* Seguidor radial especular 2D en tarjetas Liquid Glass (0° 3D tilt) */
-      [].forEach.call(document.querySelectorAll('[data-glass]'), function (card) {
-        card.addEventListener('pointermove', function (e) {
-          var r = card.getBoundingClientRect();
-          card.style.setProperty('--mouse-x', (e.clientX - r.left).toFixed(1) + 'px');
-          card.style.setProperty('--mouse-y', (e.clientY - r.top).toFixed(1) + 'px');
-        }, { passive: true });
+  // ---------- 1. Indicador de scroll en el Hero (sin listener scroll) ----------
+  if (cue && sentinel && 'IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => {
+      cue.classList.toggle('is-hidden', !entry.isIntersecting);
+    }).observe(sentinel);
+  }
+
+  // ---------- 2. Reflejo especular 2D en tarjetas Liquid Glass ----------
+  document.querySelectorAll('[data-glass]').forEach((card) => {
+    card.addEventListener('pointermove', (e) => {
+      const r = card.getBoundingClientRect();
+      card.style.setProperty('--mouse-x', `${(e.clientX - r.left).toFixed(1)}px`);
+      card.style.setProperty('--mouse-y', `${(e.clientY - r.top).toFixed(1)}px`);
+    }, { passive: true });
+  });
+
+  // ---------- 3. Pantalla 2: fallback JS solo si falta Scroll-Driven Animations ----------
+  const supportsScrollDriven = Boolean(
+    window.CSS?.supports?.('(animation-timeline: view()) and (animation-range: entry)')
+  );
+  if (s2 && !supportsScrollDriven && !reducedMotion.matches) {
+    const curtains = Array.from(s2.querySelectorAll('[data-reveal="curtain"]'));
+    const cards = Array.from(s2.querySelectorAll('[data-reveal="left"]'));
+    const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+    const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+    let userScrolled = false;
+    let rafId = 0;
+
+    const clearInline = () => {
+      document.documentElement.classList.remove('js-scroll');
+      cards.forEach((el) => ['--p-o', '--p-x', '--p-y', '--p-s'].forEach((k) => el.style.removeProperty(k)));
+      curtains.forEach((el) => ['--c-o', '--c-x', '--c-clip'].forEach((k) => el.style.removeProperty(k)));
+    };
+
+    const update = () => {
+      rafId = 0;
+      if (!desktop.matches || !userScrolled || reducedMotion.matches) {
+        clearInline();
+        return;
+      }
+      const vh = window.innerHeight || 1;
+      const scrollY = window.scrollY || window.pageYOffset;
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - vh);
+      const s2Rect = s2.getBoundingClientRect();
+      const s2Top = s2Rect.top;
+      const s2Bottom = s2Rect.bottom + scrollY;
+      const limitScroll = Math.min(maxScroll, Math.max(0, s2Bottom - vh));
+      const curtainTops = curtains.map((el) => el.getBoundingClientRect().top);
+
+      document.documentElement.classList.add('js-scroll');
+      curtains.forEach((el, idx) => {
+        const rectTop = curtainTops[idx];
+        const absTop = rectTop + scrollY;
+        const topAtBottom = absTop - limitScroll;
+        const finishY = Math.min(vh, Math.max(vh * 0.42, topAtBottom + 36));
+        const startY = Math.min(vh * 1.02, finishY + vh * 0.34);
+        const t = clamp((startY - rectTop) / Math.max(40, startY - finishY), 0, 1);
+        const e = easeOutCubic(t);
+        el.style.setProperty('--c-o', (0.05 + e * 0.95).toFixed(3));
+        el.style.setProperty('--c-x', `${(-(1 - e) * 32).toFixed(1)}px`);
+        el.style.setProperty('--c-clip', `${((1 - e) * 100).toFixed(1)}%`);
       });
 
-      var desktop = window.matchMedia('(min-width: 961px)');
-      var curtains = [].slice.call(s2.querySelectorAll('[data-reveal="curtain"]'));
-      var cards = [].slice.call(s2.querySelectorAll('[data-reveal="left"]'));
+      const panelProg = clamp((vh * 0.92 - s2Top) / (vh * 0.82), 0, 1);
+      cards.forEach((el) => {
+        const idx = parseInt(el.dataset.order || '0', 10);
+        const st = idx * 0.14;
+        const en = Math.min(1, st + 0.56);
+        const t = clamp((panelProg - st) / Math.max(0.01, en - st), 0, 1);
+        const e = easeOutCubic(t);
+        el.style.setProperty('--p-o', e.toFixed(3));
+        el.style.setProperty('--p-x', `${((1 - e) * 44).toFixed(1)}px`);
+        el.style.setProperty('--p-y', `${((1 - e) * 16).toFixed(1)}px`);
+        el.style.setProperty('--p-s', (0.96 + e * 0.04).toFixed(4));
+      });
+    };
 
-      function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-      function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+    const onEvent = (e) => {
+      if (e?.type === 'scroll') userScrolled = true;
+      if (!rafId) rafId = window.requestAnimationFrame(update);
+    };
+    window.addEventListener('scroll', onEvent, { passive: true });
+    window.addEventListener('resize', onEvent, { passive: true });
+    desktop.addEventListener('change', onEvent);
+    reducedMotion.addEventListener('change', onEvent);
+    update();
+  }
 
-      function setStatic() {
-        document.documentElement.classList.remove('js-scroll');
-        document.documentElement.setAttribute('data-motion', 'off');
-        cards.forEach(function (el) {
-          ['--p-o','--p-x','--p-y','--p-s'].forEach(function (k) { el.style.removeProperty(k); });
-        });
-        curtains.forEach(function (el) {
-          ['--c-o','--c-x','--c-clip'].forEach(function (k) { el.style.removeProperty(k); });
-        });
+  // ---------- 4. Pantalla 3: ventiladores SVG y montaje animado ----------
+  const sec3 = document.getElementById('pantalla-3');
+  const rig = document.getElementById('rig');
+  const pct = document.getElementById('rigPct');
+  const againBtn = document.getElementById('again');
+
+  if (sec3 && rig) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svgEl = (tag, attrs, parent) => {
+      const node = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+      parent.appendChild(node);
+      return node;
+    };
+
+    document.querySelectorAll('#fans .fan').forEach((g) => {
+      const cx = Number(g.dataset.cx);
+      const cy = Number(g.dataset.cy);
+      const r = Number(g.dataset.r);
+      const s = r / 50;
+      svgEl('rect', { x: cx - r, y: cy - r, width: r * 2, height: r * 2, rx: r * 0.22, fill: '#0c1018', stroke: '#2a3141', 'stroke-width': 2 }, g);
+      svgEl('circle', { class: 'glow argbc', cx, cy, r: r * 0.86, fill: 'none', stroke: 'currentColor', 'stroke-width': 12, filter: 'url(#fGlow)' }, g);
+      svgEl('circle', { class: 'argbc', cx, cy, r: r * 0.86, fill: '#06080c', stroke: 'currentColor', 'stroke-width': 3.5 }, g);
+      const blades = svgEl('g', { class: 'fan-blade' }, g);
+      for (let i = 0; i < 9; i += 1) {
+        svgEl('path', {
+          d: 'M0 -9 C 14 -44, 40 -40, 42 -14 C 30 -18, 16 -16, 0 -9 Z',
+          fill: '#1d2330',
+          stroke: '#3a4458',
+          'stroke-width': 0.8,
+          transform: `translate(${cx} ${cy}) rotate(${i * 40}) scale(${s})`,
+        }, blades);
       }
+      svgEl('circle', { cx, cy, r: r * 0.2, fill: '#141922', stroke: '#3a4255' }, g);
+      svgEl('circle', { class: 'argbc', cx, cy, r: r * 0.08, fill: 'currentColor' }, g);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([dx, dy]) => {
+        svgEl('circle', { cx: cx + dx * r * 0.8, cy: cy + dy * r * 0.8, r: 2.4, fill: '#3a4255' }, g);
+      });
+    });
 
-      /* SEO: hasta el primer scroll real todo el texto está visible (Google no hace scroll) */
-      var userScrolled = false;
-      var rafId = 0;
-      function update() {
-        rafId = 0;
-        var vh = window.innerHeight || 1;
-        var scrollY = window.scrollY || window.pageYOffset;
-        var maxScroll = Math.max(1, document.documentElement.scrollHeight - vh);
+    const parts = Array.from(sec3.querySelectorAll('.part'));
+    const items = Array.from(document.querySelectorAll('#steps3 li'));
+    const N = items.length;
+    const DURATION = 1500;
+    let raf = 0;
+    let played = false;
 
-        if (topBar) topBar.classList.toggle('is-scrolled', scrollY > 24);
-        if (cue) cue.classList.toggle('is-hidden', scrollY > 36);
+    const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+    const ease = (t) => 1 - Math.pow(1 - t, 3);
 
-        if (!desktop.matches || !userScrolled) {
-          setStatic();
+    const assembled = () => {
+      document.documentElement.classList.remove('js-anim');
+      parts.forEach((p) => ['--o', '--x', '--y', '--r', '--s'].forEach((k) => p.style.removeProperty(k)));
+      items.forEach((li) => li.classList.remove('act', 'done'));
+      rig.classList.add('on');
+      if (pct) pct.textContent = '';
+    };
+
+    const render = (prog) => {
+      document.documentElement.classList.add('js-anim');
+      const seg = 0.9 / N;
+      parts.forEach((p) => {
+        const i = Number(p.dataset.step);
+        const t = ease(clamp((prog - i * seg) / seg, 0, 1));
+        const [fx, fy] = p.dataset.from.split(',').map(Number);
+        p.style.setProperty('--o', (t < 0.02 ? 0 : 0.25 + t * 0.75).toFixed(3));
+        p.style.setProperty('--x', `${((1 - t) * fx).toFixed(1)}px`);
+        p.style.setProperty('--y', `${((1 - t) * fy).toFixed(1)}px`);
+        p.style.setProperty('--r', `${((1 - t) * (i % 2 ? 8 : -8)).toFixed(2)}deg`);
+        p.style.setProperty('--s', (0.9 + t * 0.1).toFixed(3));
+      });
+      const act = Math.min(N - 1, Math.floor(prog / seg));
+      items.forEach((li, i) => {
+        li.classList.toggle('act', i === act && prog < 0.9);
+        li.classList.toggle('done', i < act || prog >= 0.9);
+      });
+      rig.classList.toggle('on', prog >= 0.9);
+      if (pct) pct.textContent = `${Math.round(prog * 100)}%`;
+    };
+
+    const play = () => {
+      cancelAnimationFrame(raf);
+      played = true;
+      const t0 = performance.now();
+      render(0);
+      const tick = (now) => {
+        const prog = clamp((now - t0) / DURATION, 0, 1);
+        render(prog);
+        if (prog < 1) {
+          raf = requestAnimationFrame(tick);
+        } else {
+          setTimeout(() => { if (pct) pct.textContent = ''; }, 900);
+        }
+      };
+      raf = requestAnimationFrame(tick);
+    };
+
+    if ('IntersectionObserver' in window && !reducedMotion.matches) {
+      new IntersectionObserver((entries, obs) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting && !played) {
+            play();
+            obs.disconnect();
+            break;
+          }
+        }
+      }, { threshold: 0.35 }).observe(rig);
+    }
+    if (againBtn) againBtn.addEventListener('click', play);
+    assembled();
+
+    // Resaltado interactivo de cada pieza (hover, focus y click/tap en móvil)
+    const buttons = Array.from(document.querySelectorAll('#steps3 .step-btn'));
+    let pinnedStep = null;
+
+    const highlight = (stepIdx) => {
+      if (stepIdx === null) {
+        rig.classList.remove('focus');
+        parts.forEach((p) => p.classList.remove('hl'));
+        items.forEach((li) => li.classList.remove('hov'));
+        return;
+      }
+      rig.classList.add('focus');
+      parts.forEach((p) => p.classList.toggle('hl', Number(p.dataset.step) === stepIdx));
+      items.forEach((li, k) => li.classList.toggle('hov', k === stepIdx));
+    };
+
+    buttons.forEach((btn, idx) => {
+      btn.addEventListener('mouseenter', () => highlight(idx));
+      btn.addEventListener('focus', () => highlight(idx));
+      btn.addEventListener('mouseleave', () => highlight(pinnedStep));
+      btn.addEventListener('blur', () => highlight(pinnedStep));
+      btn.addEventListener('click', () => {
+        pinnedStep = pinnedStep === idx ? null : idx;
+        buttons.forEach((b, k) => b.setAttribute('aria-pressed', String(k === pinnedStep)));
+        highlight(pinnedStep);
+      });
+    });
+
+    // Centrado vertical de la caja en escritorio respecto al título
+    const title = document.getElementById('s3-title');
+    const row = document.querySelector('.s3-top');
+    if (title && row) {
+      const fit = () => {
+        if (!desktop.matches) {
+          rig.style.removeProperty('--rig-dy');
           return;
         }
-
-        /* Fase de lectura de layout (evita layout thrashing al mezclar lecturas y escrituras) */
-        var s2Rect = s2.getBoundingClientRect();
-        var s2Top = s2Rect.top;
-        var s2Bottom = s2Rect.bottom + scrollY;
-        var limitScroll = Math.min(maxScroll, Math.max(0, s2Bottom - vh));
-        var curtainTops = curtains.map(function (el) { return el.getBoundingClientRect().top; });
-
-        /* Fase de escritura en estilos */
-        document.documentElement.setAttribute('data-motion', 'on');
-        document.documentElement.classList.add('js-scroll');
-
-        /* 1) Cortina por elemento basada en su posición real dentro del viewport:
-              entra cerrada al 100% por abajo y se abre visiblemente frente al usuario al subir */
-        curtains.forEach(function (el, idx) {
-          var rectTop = curtainTops[idx];
-          var absTop = rectTop + scrollY;
-          var topAtBottom = absTop - limitScroll;   /* posición de la línea en pantalla en ese límite */
-          /* termina 36px de scroll antes del límite, y nunca más arriba del 42% de la ventana */
-          var finishY = Math.min(vh, Math.max(vh * 0.42, topAtBottom + 36));
-          var startY = Math.min(vh * 1.02, finishY + vh * 0.34);
-          var raw = (startY - rectTop) / Math.max(40, startY - finishY);
-          var t = clamp(raw, 0, 1);
-          var e = easeOutCubic(t);
-
-          var clipRight = (1 - e) * 100;
-          var shiftX = -(1 - e) * 32;
-          el.style.setProperty('--c-o', (0.05 + e * 0.95).toFixed(3));
-          el.style.setProperty('--c-x', shiftX.toFixed(1) + 'px');
-          el.style.setProperty('--c-clip', clipRight.toFixed(1) + '%');
-        });
-
-        /* 2) Tarjetas Liquid Glass a la izquierda: aparecen progresivamente al entrar Pantalla 2 */
-        var panelProg = clamp((vh * 0.92 - s2Top) / (vh * 0.82), 0, 1);
-        cards.forEach(function (el) {
-          var idx = parseInt(el.dataset.order || '0', 10);
-          var st = idx * 0.14;
-          var en = Math.min(1, st + 0.56);
-          var t = clamp((panelProg - st) / Math.max(0.01, en - st), 0, 1);
-          var e = easeOutCubic(t);
-          el.style.setProperty('--p-o', e.toFixed(3));
-          el.style.setProperty('--p-x', ((1 - e) * 44).toFixed(1) + 'px');
-          el.style.setProperty('--p-y', ((1 - e) * 16).toFixed(1) + 'px');
-          el.style.setProperty('--p-s', (0.96 + e * 0.04).toFixed(4));
-        });
-      }
-
-      function onScroll(e) {
-        if (e && e.type === 'scroll') userScrolled = true;
-        if (!rafId) rafId = window.requestAnimationFrame(update);
-      }
-
-      window.addEventListener('scroll', onScroll, { passive: true });
-      window.addEventListener('resize', onScroll, { passive: true });
-      if (desktop.addEventListener) desktop.addEventListener('change', onScroll);
-      update();
-    })();
-
-(function () {
-      /* Ventiladores de 120 mm dibujados por código (marco, aspas curvas, anillo ARGB) */
-      var NS = 'http://www.w3.org/2000/svg';
-      function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; }
-      [].forEach.call(document.querySelectorAll('#fans .fan'), function (g) {
-        var cx = +g.dataset.cx, cy = +g.dataset.cy, r = +g.dataset.r, s = r / 50;
-        el('rect', { x: cx - r, y: cy - r, width: r * 2, height: r * 2, rx: r * .22, fill: '#0c1018', stroke: '#2a3141', 'stroke-width': 2 }, g);
-        el('circle', { 'class': 'glow argbc', cx: cx, cy: cy, r: r * .86, fill: 'none', stroke: 'currentColor', 'stroke-width': 12, filter: 'url(#fGlow)' }, g);
-        el('circle', { 'class': 'argbc', cx: cx, cy: cy, r: r * .86, fill: '#06080c', stroke: 'currentColor', 'stroke-width': 3.5 }, g);
-        var blades = el('g', { 'class': 'fan-blade' }, g);
-        for (var i = 0; i < 9; i++) {
-          el('path', { d: 'M0 -9 C 14 -44, 40 -40, 42 -14 C 30 -18, 16 -16, 0 -9 Z', fill: '#1d2330', stroke: '#3a4458', 'stroke-width': .8,
-            transform: 'translate(' + cx + ' ' + cy + ') rotate(' + (i * 40) + ') scale(' + s + ')' }, blades);
-        }
-        el('circle', { cx: cx, cy: cy, r: r * .2, fill: '#141922', stroke: '#3a4458' }, g);
-        el('circle', { 'class': 'argbc', cx: cx, cy: cy, r: r * .08, fill: 'currentColor' }, g);
-        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) { el('circle', { cx: cx + c[0] * r * .8, cy: cy + c[1] * r * .8, r: 2.4, fill: '#3a4255' }, g); });
-      });
-
-      var sec = document.getElementById('pantalla-3');
-      var rig = document.getElementById('rig');
-      var pct = document.getElementById('rigPct');
-      var parts = [].slice.call(sec.querySelectorAll('.part'));
-      var items = [].slice.call(document.querySelectorAll('#steps3 li'));
-      var N = items.length;
-      var DURATION = 1500; /* ms: montaje completo a velocidad constante */
-      var raf = 0, played = false;
-
-      function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-      function ease(t) { return 1 - Math.pow(1 - t, 3); }
-
-      /* Estado "montado": lo que ve Google y cualquiera antes de que empiece la animación */
-      function assembled() {
-        document.documentElement.classList.remove('js-anim');
-        parts.forEach(function (p) { ['--o','--x','--y','--r','--s'].forEach(function (k) { p.style.removeProperty(k); }); });
-        items.forEach(function (li) { li.classList.remove('act', 'done'); });
-        rig.classList.add('on');
-        if (pct) pct.textContent = '';
-      }
-
-      function render(prog) {
-        document.documentElement.classList.add('js-anim');
-        var seg = 0.9 / N; /* el 10 % final es para encender el PC */
-        parts.forEach(function (p) {
-          var i = +p.dataset.step;
-          var t = ease(clamp((prog - i * seg) / seg, 0, 1));
-          var f = p.dataset.from.split(',');
-          p.style.setProperty('--o', (t < .02 ? 0 : .25 + t * .75).toFixed(3));
-          p.style.setProperty('--x', ((1 - t) * f[0]).toFixed(1) + 'px');
-          p.style.setProperty('--y', ((1 - t) * f[1]).toFixed(1) + 'px');
-          p.style.setProperty('--r', ((1 - t) * (i % 2 ? 8 : -8)).toFixed(2) + 'deg');
-          p.style.setProperty('--s', (.9 + t * .1).toFixed(3));
-        });
-        var act = Math.min(N - 1, Math.floor(prog / seg));
-        items.forEach(function (li, i) {
-          li.classList.toggle('act', i === act && prog < .9);
-          li.classList.toggle('done', i < act || prog >= .9);
-        });
-        rig.classList.toggle('on', prog >= .9);
-        if (pct) pct.textContent = Math.round(prog * 100) + '%';
-      }
-
-      function play() {
-        cancelAnimationFrame(raf);
-        played = true;
-        var t0 = performance.now();
-        render(0);
-        (function tick(now) {
-          var prog = clamp((now - t0) / DURATION, 0, 1);
-          render(prog);
-          if (prog < 1) raf = requestAnimationFrame(tick);
-          else setTimeout(function () { if (pct) pct.textContent = ''; }, 900);
-        })(t0);
-      }
-
-      /* Arranca sola cuando la sección se ve; sin depender del scroll */
-      if ('IntersectionObserver' in window) {
-        new IntersectionObserver(function (entries, obs) {
-          entries.forEach(function (e) {
-            if (e.isIntersecting && !played) { play(); obs.disconnect(); }
-          });
-        }, { threshold: .35 }).observe(rig);
-      }
-      var again = document.getElementById('again');
-      if (again) again.addEventListener('click', play);
-      assembled();
-    })();
-
-/* Pantalla 3 · resaltar la pieza del paso bajo el ratón */
-    (function () {
-      var rig = document.getElementById('rig');
-      var items = [].slice.call(document.querySelectorAll('#steps3 li'));
-      if (!rig || !items.length) return;
-      var parts = [].slice.call(rig.querySelectorAll('.part'));
-      function on(i) {
-        rig.classList.add('focus');
-        parts.forEach(function (p) { p.classList.toggle('hl', +p.dataset.step === i); });
-        items.forEach(function (li, k) { li.classList.toggle('hov', k === i); });
-      }
-      function off() {
-        rig.classList.remove('focus');
-        parts.forEach(function (p) { p.classList.remove('hl'); });
-        items.forEach(function (li) { li.classList.remove('hov'); });
-      }
-      items.forEach(function (li, i) {
-        li.addEventListener('mouseenter', function () { on(i); });
-        li.addEventListener('focus', function () { on(i); });
-        li.addEventListener('mouseleave', off);
-        li.addEventListener('blur', off);
-      });
-    })();
-
-    /* Pantalla 3 (solo escritorio): centra la caja del montaje con el texto «título → botones».
-       La fila del texto incluye arriba la línea pequeña «PC GAMING A MEDIDA»; la caja se baja la mitad de la distancia
-       entre el inicio de la fila y el título, de modo que su centro coincide con el centro del texto. */
-    (function () {
-      var rig = document.querySelector('.s3 .rig'), title = document.getElementById('s3-title'), row = document.querySelector('.s3-top');
-      if (!rig || !title || !row) return;
-      var desktop = window.matchMedia('(min-width: 961px)');
-      function fit() {
-        if (!desktop.matches) { rig.style.removeProperty('--rig-dy'); return; }
-        var dy = (title.getBoundingClientRect().top - row.getBoundingClientRect().top) / 2;
-        rig.style.setProperty('--rig-dy', Math.max(0, Math.round(dy)) + 'px');
-      }
+        const dy = (title.getBoundingClientRect().top - row.getBoundingClientRect().top) / 2;
+        rig.style.setProperty('--rig-dy', `${Math.max(0, Math.round(dy))}px`);
+      };
       fit();
       window.addEventListener('resize', fit, { passive: true });
       window.addEventListener('load', fit);
-      if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
-    })();
+      if (document.fonts?.ready) document.fonts.ready.then(fit);
+    }
+  }
+
+  // ---------- 5. Selector por síntoma (#diagnostico) ----------
+  const diagButtons = Array.from(document.querySelectorAll('#diagnostico .diag-btn'));
+  const diagPanel = document.getElementById('diag-panel');
+  if (diagButtons.length && diagPanel) {
+    const DIAG_DATA = [
+      {
+        title: 'Revisión de arranque, placa base y fuente',
+        points: [
+          'Revisamos el equipo delante de ti para localizar el origen real del fallo.',
+          'Comprobamos placa base, fuente de alimentación, BIOS y componentes críticos.',
+          'Te explicamos las soluciones disponibles y el presupuesto sin compromiso antes de empezar.'
+        ],
+        topic: 'Reparación de PC',
+        wa: 'https://wa.me/34622229795?text=Hola%2C%20mi%20PC%20no%20enciende%20o%20da%20pantalla%20negra%20y%20quiero%20consultar%20cita.',
+        href: 'servicio/reparacion-pc.html',
+        linkText: 'Ver servicio de reparación'
+      },
+      {
+        title: 'Limpieza interna, pasta térmica y refrigeración',
+        points: [
+          'Limpieza profunda de polvo en ventiladores, disipadores y refrigeración líquida o por aire.',
+          'Cambio de pasta térmica en CPU y gráfica (y thermal pads si procede), sin volcar tus datos.',
+          'Puesta a punto de drivers y Windows para recuperar temperaturas estables y menos ruido.'
+        ],
+        topic: 'Mantenimiento / limpieza',
+        wa: 'https://wa.me/34622229795?text=Hola%2C%20mi%20PC%20se%20calienta%20o%20hace%20ruido%20y%20quiero%20consultar%20para%20mantenimiento.',
+        href: 'servicio/mantenimiento-pc-gaming.html',
+        linkText: 'Ver servicio de mantenimiento'
+      },
+      {
+        title: 'Diagnóstico de sistema, disco y estabilidad',
+        points: [
+          'Detectamos fallos de sistema operativo, errores críticos, virus o discos degradados.',
+          'Valoramos si basta con optimización y limpieza o conviene migrar a un SSD/NVMe.',
+          'Confirmamos qué necesita tu equipo antes de hacer ninguna intervención.'
+        ],
+        topic: 'Reparación de PC',
+        wa: 'https://wa.me/34622229795?text=Hola%2C%20mi%20PC%20va%20lento%20o%20se%20bloquea%20y%20quiero%20pedir%20cita%20para%20revisarlo.',
+        href: 'servicio/reparacion-pc.html',
+        linkText: 'Ver servicio de reparación'
+      },
+      {
+        title: 'Ampliación con compatibilidad comprobada',
+        points: [
+          'Verificamos placa base, fuente y espacio en caja antes de comprar ninguna pieza.',
+          'Te orientamos sobre qué componente merece la pena actualizar primero según tu uso.',
+          'Instalamos, configuramos y probamos el rendimiento final del equipo.'
+        ],
+        topic: 'Actualización de componentes',
+        wa: 'https://wa.me/34622229795?text=Hola%2C%20quiero%20actualizar%20componentes%20de%20mi%20PC%20y%20comprobar%20compatibilidad.',
+        href: 'servicio/actualizacion-pc-gaming.html',
+        linkText: 'Ver servicio de actualización'
+      },
+      {
+        title: 'Asistencia remota segura paso a paso',
+        points: [
+          'Si el ordenador enciende y tiene Internet, valoramos resolver la incidencia a distancia.',
+          'Conexión cifrada con AnyDesk mientras ves en pantalla todo lo que hacemos.',
+          'Tú mantienes el control en todo momento y puedes cerrar la sesión cuando quieras.'
+        ],
+        topic: 'Otra consulta',
+        wa: 'https://wa.me/34622229795?text=Hola%2C%20quiero%20consultar%20si%20mi%20incidencia%20se%20puede%20resolver%20por%20asistencia%20remota.',
+        href: 'servicio/asistencia-remota.html',
+        linkText: 'Ver asistencia remota'
+      },
+      {
+        title: 'Configuración equilibrada pieza a pieza',
+        points: [
+          'Diseñamos el equipo según tus juegos, programas y objetivo sin cuellos de botella.',
+          'Primeras marcas, cableado ordenado, BIOS ajustada y test de estrés antes de entregarlo.',
+          'Te preparamos una propuesta personalizada sin compromiso al contactar.'
+        ],
+        topic: 'PC Gaming a medida',
+        wa: 'https://wa.me/34622229795?text=Hola%2C%20quiero%20pedir%20orientaci%C3%B3n%20para%20montar%20un%20PC%20Gaming%20a%20medida.',
+        href: 'pc-gaming.html',
+        linkText: 'Ver configuraciones de referencia'
+      }
+    ];
+
+    const diagStage = document.getElementById('diag-stage');
+    const diagStep = document.getElementById('diag-step');
+    const headingEl = document.getElementById('diag-h');
+    const ptsEl = document.getElementById('diag-pts');
+    const contactBtn = document.getElementById('diag-contact');
+    const waLink = document.getElementById('diag-wa');
+    const moreLink = document.getElementById('diag-link');
+
+    const renderDiag = (idx) => {
+      const item = DIAG_DATA[idx];
+      if (!item) return;
+      diagButtons.forEach((btn, i) => btn.setAttribute('aria-pressed', String(i === idx)));
+      if (diagStage) diagStage.dataset.diagTone = String(idx);
+      if (diagStep) diagStep.textContent = `Caso ${idx + 1} de ${DIAG_DATA.length} · Diagnóstico en taller`;
+      if (headingEl) headingEl.textContent = item.title;
+      if (ptsEl) {
+        const listItems = item.points.map((txt) => {
+          const li = document.createElement('li');
+          li.textContent = txt;
+          return li;
+        });
+        ptsEl.replaceChildren(...listItems);
+      }
+      if (contactBtn) contactBtn.dataset.contactTopic = item.topic;
+      if (waLink) waLink.href = item.wa;
+      if (moreLink) {
+        moreLink.href = item.href;
+        const textNode = Array.from(moreLink.childNodes).find((n) => n.nodeType === Node.TEXT_NODE);
+        if (textNode) textNode.textContent = `${item.linkText} `;
+      }
+    };
+
+    diagButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.diagIdx);
+        if (Number.isInteger(idx)) renderDiag(idx);
+      });
+    });
+  }
+
+  // ---------- 6. Botón discreto «Subir» en escritorio ----------
+  const deskUp = document.getElementById('desk-up');
+  if (deskUp) {
+    if (sentinel && 'IntersectionObserver' in window) {
+      new IntersectionObserver(([entry]) => {
+        document.documentElement.classList.toggle('is-scrolled', !entry.isIntersecting);
+      }).observe(sentinel);
+    }
+    deskUp.addEventListener('click', (e) => {
+      window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+      const topTarget = document.querySelector('.brand');
+      if (topTarget && e.detail === 0) topTarget.focus({ preventScroll: true });
+      else deskUp.blur();
+    });
+    deskUp.addEventListener('focusout', (e) => {
+      if (!e.relatedTarget && window.scrollY < 40) {
+        const topTarget = document.querySelector('.brand');
+        if (topTarget) topTarget.focus({ preventScroll: true });
+      }
+    });
+  }
+})();

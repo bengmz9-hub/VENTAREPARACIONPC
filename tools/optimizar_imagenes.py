@@ -17,6 +17,8 @@ SIN_USO = {"ANTEC-C8---1.webp"}
 
 # imagen -> anchos de las versiones reducidas
 VARIANTES = {
+    "antes.webp": (320,),
+    "despues.webp": (320,),
     "CAJA-ARGB-7-VENT.---11.webp": (480, 800),                     # hero
     "TECNICO-INFORMATICO---10--1-.webp": (320, 640),
     "Mantenimiento-PC-Gaming---6.webp": (320, 640),
@@ -68,6 +70,22 @@ def variantes():
             print(f"w{w}   {dst.name} {dst.stat().st_size} B")
 
 
+def a_avif():
+    """Genera versiones AVIF homónimas para cada .webp (originales y variantes -wNNN), excluyendo SIN_USO."""
+    for src in sorted(IMG.glob("*.webp")):
+        if src.name in SIN_USO:
+            continue
+        dst = src.with_suffix(".avif")
+        if dst.exists():
+            continue
+        im = Image.open(src)
+        if im.mode not in ("RGB", "RGBA"):
+            im = im.convert("RGB")
+        im.save(dst, "AVIF", quality=62)
+        print(f"avif  {src.name} {src.stat().st_size} B -> {dst.name} {dst.stat().st_size} B")
+
+
 if __name__ == "__main__":
     a_webp()
     variantes()
+    a_avif()

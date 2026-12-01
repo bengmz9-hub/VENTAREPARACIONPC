@@ -1,169 +1,679 @@
-(function () {
-  // Menú móvil: cajón lateral con fondo oscurecido (cierra con ✕, fondo, Escape o al elegir enlace)
-  var b = document.querySelector('.burger'), n = document.getElementById('nav'), ov = document.getElementById('nav-ov');
-  var cerrarSubs = function (salvo) {
-    [].forEach.call(document.querySelectorAll('.has-sub.open'), function (h) {
-      if (h === salvo) return;
-      h.classList.remove('open');
-      var t = h.querySelector('.sub-t'); if (t) t.setAttribute('aria-expanded', false);
-    });
-  };
-  var menu = function (o) {
-    n.classList.toggle('open', o); if (ov) ov.classList.toggle('open', o);
-    b.setAttribute('aria-expanded', o); b.setAttribute('aria-label', o ? 'Cerrar menú' : 'Abrir menú');
-    if (!o) cerrarSubs();
-  };
-  if (b && n) {
-    b.addEventListener('click', function () { menu(!n.classList.contains('open')); });
-    if (ov) ov.addEventListener('click', function () { menu(false); });
-    n.addEventListener('click', function (e) { if (e.target.closest('a')) menu(false); });
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && n.classList.contains('open')) { menu(false); b.focus(); }
-    });
-  }
-  [].forEach.call(document.querySelectorAll('.sub-t'), function (t) {
-    t.addEventListener('click', function () {
-      var li = t.parentNode, o = li.classList.toggle('open'); t.setAttribute('aria-expanded', o);
-      if (o) cerrarSubs(li);
-    });
-  });
-  // Móvil: tocar el propio texto de una opción con desplegable lo abre (no navega); la página principal queda dentro del desplegable
-  // («Ver todos los servicios», «Todos los equipos»). En escritorio el enlace navega y el submenú sale al pasar el ratón.
-  var movil = window.matchMedia('(max-width: 960px)');
-  [].forEach.call(document.querySelectorAll('.has-sub > a'), function (a) {
-    a.addEventListener('click', function (e) {
-      if (!movil.matches) return;
-      var t = a.parentNode.querySelector('.sub-t'); if (!t) return;
-      e.preventDefault(); e.stopPropagation(); t.click();
-    });
-  });
-  var grid = document.getElementById('grid');
-  if (grid) {
-    var cards = [].slice.call(grid.children), f = 'all', q = '', c = document.getElementById('count');
-    var run = function () {
-      var k = 0;
-      cards.forEach(function (x) {
-        var ok = (f === 'all' || x.dataset.brand === f) && x.dataset.t.indexOf(q) > -1;
-        x.hidden = !ok; if (ok) k++;
-      });
-      c.textContent = k + (k === 1 ? ' resultado' : ' resultados') +
-        (orden && orden.value ? (orden.value === 'asc' ? ' · de menor a mayor precio' : ' · de mayor a menor precio') : '');
-    };
-    document.getElementById('filters').addEventListener('click', function (e) {
-      var t = e.target.closest('.chip'); if (!t) return;
-      [].forEach.call(this.children, function (x) { x.classList.remove('on'); });
-      t.classList.add('on'); f = t.dataset.f; run();
-    });
-    document.getElementById('q').addEventListener('input', function () { q = this.value.trim().toLowerCase(); run(); });
-    // Orden por precio (data-price); "Orden habitual" recupera el orden del HTML. El filtro sigue funcionando porque se mueven los mismos nodos.
-    var orden = document.getElementById('orden');
-    if (orden) orden.addEventListener('change', function () {
-      var v = this.value, lista = cards.slice();
-      if (v) lista.sort(function (a, b) { return (a.dataset.price - b.dataset.price) * (v === 'asc' ? 1 : -1); });
-      lista.forEach(function (x) { grid.appendChild(x); });
-      run();   // el contador (aria-live) anuncia también el orden
-    });
-    var sortrow = document.getElementById('sortrow');
-    if (sortrow) sortrow.hidden = false;   // sin JS el selector no haría nada: solo se muestra si funciona
-    // El navegador puede recordar la búsqueda y el orden al recargar: se aplican para que lista y contador cuadren.
-    var qi = document.getElementById('q');
-    if (qi && qi.value) { q = qi.value.trim().toLowerCase(); run(); }
-    if (orden && orden.value) orden.dispatchEvent(new Event('change'));
-    var porHash = function () {
-      var m = { todos: 'all', amd: 'AMD', intel: 'Intel' }, v = m[location.hash.slice(1).toLowerCase()];
-      if (!v) return;
-      f = v;
-      [].forEach.call(document.getElementById('filters').children, function (x) { x.classList.toggle('on', x.dataset.f === v); });
-      run();
-    };
-    porHash(); window.addEventListener('hashchange', porHash);
-  }
-  document.addEventListener('click', function (e) {
-    var i = e.target.closest('img[data-zoom]'); if (!i) return;
-    var d = document.createElement('div'); d.className = 'lb'; d.innerHTML = '<img alt="">';
-    d.firstChild.src = i.src; d.firstChild.alt = i.alt;
-    var h = function (k) { if (k.key === 'Escape') { d.remove(); document.removeEventListener('keydown', h); } };
-    d.onclick = function () { d.remove(); document.removeEventListener('keydown', h); };
-    document.addEventListener('keydown', h); document.body.appendChild(d);
-  });
-})();
+(() => {
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-// Barra flotante inferior (solo móvil; mismo comportamiento que la landing de verstats): aparece tras 380 px de scroll,
-// se esconde al bajar y reaparece al subir. Lleva Llamar, Pedir cita y una flecha ↑ que vuelve al inicio.
-(function () {
-  var bar = document.getElementById('m-bar'), up = document.getElementById('m-up');
-  if (!bar) return;
-  var last = window.scrollY, raf = false;
-  if (up) up.addEventListener('click', function () {
-    var quiet = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    window.scrollTo({ top: 0, behavior: quiet ? 'auto' : 'smooth' });
-  });
-  var update = function () {
-    var y = window.scrollY;
-    if (y > 380) {
-      bar.classList.add('visible');
-      if (y - last > 10 && y > 500) bar.classList.add('away');
-      else if (last - y > 10) bar.classList.remove('away');
+  // ---------- 1. Selector de esquema de color (2 estados: sistema vs anulación) ----------
+  const themeBtn = document.getElementById('theme-toggle');
+  const schemeMeta = document.querySelector('meta[name="color-scheme"]');
+  if (themeBtn && schemeMeta) {
+    const mqDark = window.matchMedia('(prefers-color-scheme: dark)');
+    themeBtn.addEventListener('click', () => {
+      const system = mqDark.matches ? 'dark' : 'light';
+      const current = schemeMeta.content === 'dark' || schemeMeta.content === 'light' ? schemeMeta.content : system;
+      const target = current === 'dark' ? 'light' : 'dark';
+      try {
+        if (target !== system) {
+          localStorage.setItem('color-scheme', target);
+          schemeMeta.content = target;
+        } else {
+          localStorage.removeItem('color-scheme');
+          schemeMeta.content = 'light dark';
+        }
+      } catch {
+        schemeMeta.content = target;
+      }
+    });
+    window.addEventListener('storage', (e) => {
+      if (e.key !== 'color-scheme') return;
+      schemeMeta.content = e.newValue === 'light' || e.newValue === 'dark' ? e.newValue : 'light dark';
+    });
+  }
+
+  // ---------- 2. Menú móvil con inert + submenús accesibles ----------
+  const burger = document.querySelector('.burger');
+  const nav = document.getElementById('nav');
+  const overlay = document.getElementById('nav-ov');
+  const inertTargets = () => document.querySelectorAll('main, .ctap, footer, #m-bar');
+
+  const closeSubmenus = (except) => {
+    document.querySelectorAll('.has-sub.open').forEach((item) => {
+      if (item === except) return;
+      item.classList.remove('open');
+      const toggle = item.querySelector('.sub-t');
+      if (toggle) toggle.setAttribute('aria-expanded', 'false');
+    });
+  };
+
+  const setMenuOpen = (open, restoreFocus = false, viaKeyboard = false) => {
+    if (!nav || !burger) return;
+    nav.classList.toggle('open', open);
+    if (overlay) overlay.classList.toggle('open', open);
+    burger.setAttribute('aria-expanded', String(open));
+    burger.setAttribute('aria-label', open ? 'Cerrar menú' : 'Abrir menú');
+    inertTargets().forEach((el) => { el.inert = open; });
+    if (open) {
+      if (viaKeyboard) {
+        const firstLink = nav.querySelector('a, button');
+        if (firstLink) firstLink.focus();
+      }
     } else {
-      bar.classList.remove('visible', 'away');
+      closeSubmenus();
+      if (restoreFocus) burger.focus();
     }
-    last = y; raf = false;
   };
-  window.addEventListener('scroll', function () { if (!raf) { raf = true; requestAnimationFrame(update); } }, { passive: true });
-  update();
-})();
 
-// Menú superior: al bajar más de 24 px pasa de transparente a píldora de cristal (is-scrolled), en todas las páginas.
-// En la portada lo hace también home.js; aquí cubre las páginas interiores (el CSS de escritorio está en style.css, sección 8).
-(function () {
-  var top = document.querySelector('.top');
-  if (!top) return;
-  var f = function () { top.classList.toggle('is-scrolled', window.scrollY > 24); };
-  window.addEventListener('scroll', f, { passive: true });
-  f();
-})();
+  if (burger && nav) {
+    burger.addEventListener('click', (e) => {
+      setMenuOpen(!nav.classList.contains('open'), false, e.detail === 0);
+    });
+    if (overlay) overlay.addEventListener('click', () => setMenuOpen(false, true));
+    nav.addEventListener('click', (e) => {
+      if (e.target.closest('a') && nav.classList.contains('open')) setMenuOpen(false);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (nav.classList.contains('open')) {
+        setMenuOpen(false, true);
+        return;
+      }
+      const openSub = document.activeElement?.closest?.('.has-sub');
+      if (openSub) {
+        const trigger = openSub.querySelector(':scope > a');
+        openSub.classList.add('sub-dismissed');
+        if (trigger) trigger.focus();
+        if (document.activeElement) document.activeElement.blur();
+      }
+    });
+  }
 
-// Reseñas: la cuadrícula estática se convierte en dos filas en movimiento (la 2.ª, en sentido contrario y con reseñas distintas a la 1.ª).
-// Arrancan siempre solas, sin botones ni paneles. Sin JavaScript queda la cuadrícula estática.
-// El HTML conserva cada reseña una sola vez; las únicas copias que se crean aquí son las del bucle de cada fila, con aria-hidden.
-(function () {
-  var m = document.querySelector('[data-marquee]');
-  if (!m) return;
-  var grid = m.querySelector('.rv-grid');
-  var cards = grid ? [].slice.call(grid.children) : [];
-  if (cards.length < 3) return;
-  var el = function (c, a) { var d = document.createElement('div'); d.className = c; if (a) for (var k in a) d.setAttribute(k, a[k]); return d; };
-  var fila = function (lista, rev, dur, ocultaTodo) {
-    var r = el('rv-row' + (rev ? ' rv-rev' : '')), t = el('rv-track');
-    t.style.setProperty('--d', dur);
-    for (var i = 0; i < 2; i++) {
-      var s = el('rv-set', (i || ocultaTodo) ? { 'aria-hidden': 'true' } : null);
-      lista.forEach(function (c) { s.appendChild(c.cloneNode(true)); });
-      t.appendChild(s);
+  document.querySelectorAll('.has-sub').forEach((item) => {
+    item.addEventListener('mouseleave', () => item.classList.remove('sub-dismissed'));
+    item.addEventListener('focusin', () => item.classList.remove('sub-dismissed'));
+  });
+
+  document.querySelectorAll('.sub-t').forEach((toggle) => {
+    toggle.addEventListener('click', () => {
+      const li = toggle.parentElement;
+      const open = li.classList.toggle('open');
+      toggle.setAttribute('aria-expanded', String(open));
+      if (open) closeSubmenus(li);
+    });
+  });
+
+  const isMobile = window.matchMedia('(max-width: 960px)');
+  document.querySelectorAll('.has-sub > a').forEach((link) => {
+    link.addEventListener('click', (e) => {
+      if (!isMobile.matches) return;
+      const toggle = link.parentElement.querySelector('.sub-t');
+      if (!toggle) return;
+      e.preventDefault();
+      e.stopPropagation();
+      toggle.click();
+    });
+  });
+
+  // ---------- 3. Catálogo PC Gaming: filtros, búsqueda, orden, URL como estado + View Transitions ----------
+  const grid = document.getElementById('grid');
+  if (grid) {
+    const cards = Array.from(grid.children);
+    const countEl = document.getElementById('count');
+    const filtersEl = document.getElementById('filters');
+    const queryEl = document.getElementById('q');
+    const sortEl = document.getElementById('orden');
+    const sortRow = document.getElementById('sortrow');
+    const emptyEl = document.getElementById('grid-empty');
+    const resetBtn = document.getElementById('grid-reset');
+    let brandFilter = 'all';
+    let query = '';
+    let statusTimer = 0;
+
+    const announceCount = (visibleCount, immediate = false) => {
+      if (!countEl) return;
+      const sortNote = sortEl?.value
+        ? (sortEl.value === 'asc' ? ' · de menor a mayor precio' : ' · de mayor a menor precio')
+        : '';
+      const msg = `${visibleCount}${visibleCount === 1 ? ' resultado' : ' resultados'}${sortNote}`;
+      clearTimeout(statusTimer);
+      if (immediate) {
+        countEl.textContent = msg;
+      } else {
+        statusTimer = window.setTimeout(() => { countEl.textContent = msg; }, 160);
+      }
+    };
+
+    const withTransition = (fn) => {
+      if (reducedMotion.matches) {
+        fn();
+        return;
+      }
+      if (typeof grid.startViewTransition === 'function') {
+        const t = grid.startViewTransition(fn);
+        t?.ready?.catch(() => {});
+      } else {
+        fn();
+      }
+    };
+
+    const syncUrl = () => {
+      const url = new URL(location.href);
+      if (brandFilter && brandFilter !== 'all') url.searchParams.set('marca', brandFilter);
+      else url.searchParams.delete('marca');
+      if (query) url.searchParams.set('q', queryEl?.value.trim() || query);
+      else url.searchParams.delete('q');
+      if (sortEl?.value) url.searchParams.set('orden', sortEl.value);
+      else url.searchParams.delete('orden');
+      if (url.href !== location.href) history.replaceState(null, '', url);
+    };
+
+    const syncFilterButtons = () => {
+      if (!filtersEl) return;
+      for (const btn of filtersEl.children) {
+        const active = btn.dataset.f === brandFilter;
+        btn.classList.toggle('on', active);
+        btn.setAttribute('aria-pressed', String(active));
+      }
+    };
+
+    const applyFilter = (immediateAnnounce = false) => {
+      let visible = 0;
+      for (const card of cards) {
+        const ok = (brandFilter === 'all' || card.dataset.brand === brandFilter) && card.dataset.t.includes(query);
+        card.hidden = !ok;
+        if (ok) visible += 1;
+      }
+      if (emptyEl) emptyEl.hidden = visible > 0;
+      announceCount(visible, immediateAnnounce);
+      syncUrl();
+    };
+
+    const reorderNodes = (ordered) => {
+      const move = Object.hasOwn(Element.prototype, 'moveBefore')
+        ? (node) => grid.moveBefore(node, null)
+        : (node) => grid.append(node);
+      for (const node of ordered) move(node);
+    };
+
+    const applySort = (dir) => {
+      const ordered = cards.slice();
+      if (dir) {
+        ordered.sort((a, b) => (Number(a.dataset.price) - Number(b.dataset.price)) * (dir === 'asc' ? 1 : -1));
+      }
+      reorderNodes(ordered);
+    };
+
+    if (filtersEl) {
+      filtersEl.addEventListener('click', (e) => {
+        const chip = e.target.closest('.chip');
+        if (!chip) return;
+        brandFilter = chip.dataset.f;
+        syncFilterButtons();
+        withTransition(() => applyFilter(true));
+      });
     }
-    r.appendChild(t); return r;
+
+    if (queryEl) {
+      queryEl.addEventListener('input', () => {
+        query = queryEl.value.trim().toLowerCase();
+        applyFilter(false);
+      });
+    }
+
+    if (sortEl) {
+      sortEl.addEventListener('change', () => {
+        withTransition(() => {
+          applySort(sortEl.value);
+          applyFilter(true);
+        });
+      });
+    }
+
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        brandFilter = 'all';
+        query = '';
+        if (queryEl) queryEl.value = '';
+        if (sortEl) sortEl.value = '';
+        syncFilterButtons();
+        withTransition(() => {
+          applySort('');
+          applyFilter(true);
+        });
+        if (queryEl) queryEl.focus();
+      });
+    }
+
+    if (sortRow) sortRow.hidden = false;
+
+    const params = new URLSearchParams(location.search);
+    const paramBrand = params.get('marca');
+    const hashMap = { todos: 'all', amd: 'AMD', intel: 'Intel' };
+    if (paramBrand === 'AMD' || paramBrand === 'Intel' || paramBrand === 'all') {
+      brandFilter = paramBrand;
+    } else if (hashMap[location.hash.slice(1).toLowerCase()]) {
+      brandFilter = hashMap[location.hash.slice(1).toLowerCase()];
+    }
+    syncFilterButtons();
+
+    if (queryEl) {
+      const paramQ = params.get('q');
+      if (paramQ !== null) queryEl.value = paramQ;
+      query = queryEl.value.trim().toLowerCase();
+    }
+    if (sortEl) {
+      const paramSort = params.get('orden');
+      if (paramSort === 'asc' || paramSort === 'desc') sortEl.value = paramSort;
+      if (sortEl.value) applySort(sortEl.value);
+    }
+    if (brandFilter !== 'all' || query || sortEl?.value) {
+      applyFilter(true);
+    }
+
+    window.addEventListener('hashchange', () => {
+      const target = hashMap[location.hash.slice(1).toLowerCase()];
+      if (!target) return;
+      brandFilter = target;
+      syncFilterButtons();
+      applyFilter(true);
+    });
+  }
+
+  // ---------- 4. Helpers compartidos <dialog> Top Layer + Lightbox ----------
+  let supportsDisplayTransition;
+  const canTransitionDisplay = () => {
+    if (supportsDisplayTransition !== undefined) return supportsDisplayTransition;
+    if (!window.CSS?.supports?.('transition-behavior', 'allow-discrete') || !document.body) return false;
+    const probe = document.createElement('div');
+    probe.style.cssText = 'transition: display 1s allow-discrete !important; display: block;';
+    document.body.appendChild(probe);
+    getComputedStyle(probe).display;
+    probe.style.display = 'none';
+    supportsDisplayTransition = getComputedStyle(probe).display === 'block';
+    probe.remove();
+    return supportsDisplayTransition;
   };
-  // Cada fila lleva reseñas distintas: la mitad de arriba y la mitad de abajo (nunca se repite una entre filas).
-  var n = Math.ceil(cards.length / 2), arriba = cards.slice(0, n), abajo = cards.slice(n);
-  m.classList.add('is-live');
-  m.replaceChildren(fila(arriba, false, arriba.length * 11 + 's', false), fila(abajo, true, abajo.length * 11 + 's', false));
-  window.dispatchEvent(new Event('rv-montado'));
-})();
 
-// Reseñas: las tarjetas tienen altura limitada; si el texto no cabe, se difumina por abajo (clase is-cut). El texto completo sigue en el HTML.
-(function () {
-  if (!document.querySelector('.rv-card')) return;
-  var f = function () { [].forEach.call(document.querySelectorAll('.rv-card blockquote'), function (e) { e.classList.toggle('is-cut', e.scrollHeight > e.clientHeight + 1); }); };
-  f();
-  window.addEventListener('load', f);
-  window.addEventListener('resize', f);
-  window.addEventListener('rv-montado', f);
-})();
+  const supportsTopLayerExit = () => Boolean(window.CSS?.supports?.('overlay', 'auto') && canTransitionDisplay());
 
-// Preguntas frecuentes: solo una respuesta abierta a la vez. Los navegadores actuales lo hacen solos con <details name="faq">;
-// esto cubre los que aún no lo admiten (al abrir una, se cierran las demás de la misma lista).
-document.addEventListener('toggle', function (e) {
-  var d = e.target;
-  if (!d.open || !d.matches || !d.matches('.faq-l details')) return;
-  [].forEach.call(d.parentNode.querySelectorAll('details[open]'), function (x) { if (x !== d) x.open = false; });
-}, true);
+  const closeTopLayer = async (dialogEl) => {
+    if (!dialogEl?.open) return;
+    if (!supportsTopLayerExit()) {
+      dialogEl.setAttribute('data-closing', '');
+      const animations = dialogEl.getAnimations({ subtree: true });
+      if (animations.length > 0) {
+        await Promise.race([
+          Promise.allSettled(animations.map((a) => a.finished)),
+          new Promise((r) => setTimeout(r, 400)),
+        ]);
+      }
+      if (!dialogEl.hasAttribute('data-closing')) return;
+      dialogEl.removeAttribute('data-closing');
+    }
+    dialogEl.close();
+  };
+
+  const bindDialogClose = (dialogEl, closeBtn) => {
+    if (!dialogEl) return;
+    if (closeBtn) closeBtn.addEventListener('click', () => closeTopLayer(dialogEl));
+    dialogEl.addEventListener('cancel', (e) => {
+      e.preventDefault();
+      closeTopLayer(dialogEl);
+    });
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      const isOutside = (e) => {
+        const r = dialogEl.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      let pressedOutside = false;
+      dialogEl.addEventListener('pointerdown', (e) => { pressedOutside = isOutside(e); });
+      dialogEl.addEventListener('pointerup', (e) => {
+        if (pressedOutside && isOutside(e)) closeTopLayer(dialogEl);
+      });
+    }
+  };
+
+  const lb = document.getElementById('lb');
+  if (lb) {
+    const lbCap = lb.querySelector('figcaption');
+    bindDialogClose(lb, lb.querySelector('.lb-close'));
+
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('.zoom-btn');
+      if (!btn) return;
+      const lbFig = lb.querySelector('figure');
+      let lbImg = lb.querySelector('img');
+      if (!lbImg && lbFig) {
+        lbImg = document.createElement('img');
+        lbFig.prepend(lbImg);
+      }
+      if (!lbImg) return;
+      const img = btn.querySelector('img');
+      lb.removeAttribute('data-closing');
+      lbImg.src = img?.currentSrc || btn.dataset.zoomSrc || '';
+      lbImg.alt = btn.dataset.zoomAlt || img?.alt || '';
+      if (lbCap) lbCap.textContent = lbImg.alt;
+      lb.showModal();
+    });
+  }
+
+  // ---------- 5. Sticky header (.top-sentinel -> .top.is-scrolled) ----------
+  const topBar = document.querySelector('.top');
+  const sentinel = document.querySelector('.top-sentinel');
+  if (topBar && sentinel && 'IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => {
+      topBar.classList.toggle('is-scrolled', !entry.isIntersecting);
+    }).observe(sentinel);
+  }
+
+  // ---------- 6. Barra flotante inferior móvil ----------
+  const mBar = document.getElementById('m-bar');
+  const mUp = document.getElementById('m-up');
+  if (mBar) {
+    let lastY = window.scrollY;
+    let raf = false;
+    if (mUp) {
+      mUp.addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+      });
+    }
+    const updateBar = () => {
+      const y = window.scrollY;
+      if (y > 380) {
+        mBar.classList.add('visible');
+        if (y - lastY > 10 && y > 500) mBar.classList.add('away');
+        else if (lastY - y > 10) mBar.classList.remove('away');
+      } else {
+        mBar.classList.remove('visible', 'away');
+      }
+      lastY = y;
+      raf = false;
+    };
+    window.addEventListener('scroll', () => {
+      if (!raf) {
+        raf = true;
+        requestAnimationFrame(updateBar);
+      }
+    }, { passive: true });
+    updateBar();
+  }
+
+  // ---------- 7. Marquee de reseñas en 2 filas opuestas (pausa en hover/focus) ----------
+  const marquee = document.querySelector('[data-marquee]');
+  if (marquee) {
+    const rvGrid = marquee.querySelector('.rv-grid');
+    const cards = rvGrid ? Array.from(rvGrid.children) : [];
+    if (cards.length >= 3) {
+      const makeEl = (cls, attrs) => {
+        const d = document.createElement('div');
+        d.className = cls;
+        if (attrs) {
+          for (const [k, v] of Object.entries(attrs)) d.setAttribute(k, v);
+        }
+        return d;
+      };
+      const buildRow = (list, reverse, duration) => {
+        const row = makeEl(`rv-row${reverse ? ' rv-rev' : ''}`);
+        const track = makeEl('rv-track');
+        track.style.setProperty('--d', duration);
+        for (let i = 0; i < 2; i += 1) {
+          const set = makeEl('rv-set', i ? { 'aria-hidden': 'true' } : null);
+          for (const c of list) set.appendChild(c.cloneNode(true));
+          track.appendChild(set);
+        }
+        row.appendChild(track);
+        return row;
+      };
+      const half = Math.ceil(cards.length / 2);
+      const topList = cards.slice(0, half);
+      const botList = cards.slice(half);
+      marquee.classList.add('is-live');
+      marquee.replaceChildren(
+        buildRow(topList, false, `${topList.length * 11}s`),
+        buildRow(botList, true, `${botList.length * 11}s`),
+      );
+      window.dispatchEvent(new Event('rv-montado'));
+    }
+  }
+
+  // ---------- 8. Difuminado en tarjetas de reseña truncadas ----------
+  if (document.querySelector('.rv-card')) {
+    const markCut = () => {
+      document.querySelectorAll('.rv-card blockquote').forEach((el) => {
+        el.classList.toggle('is-cut', el.scrollHeight > el.clientHeight + 1);
+      });
+    };
+    markCut();
+    window.addEventListener('load', markCut);
+    window.addEventListener('resize', markCut, { passive: true });
+    window.addEventListener('rv-montado', markCut);
+  }
+
+  // ---------- 9. Fallback de acordeón exclusivo (<details name="faq">) ----------
+  if (!Object.hasOwn(HTMLDetailsElement.prototype, 'name')) {
+    document.addEventListener('toggle', (e) => {
+      const details = e.target;
+      if (!(details instanceof HTMLDetailsElement) || !details.open || !details.hasAttribute('name')) return;
+      const name = CSS.escape(details.getAttribute('name'));
+      for (const other of document.querySelectorAll(`details[name="${name}"]`)) {
+        if (other !== details) other.open = false;
+      }
+    }, { capture: true });
+  }
+
+  // ---------- 10. Modal de contacto nativo (Opción A estática + validación accesible) ----------
+  const contactDialog = document.getElementById('contact-dialog');
+  const contactForm = document.getElementById('contact-form');
+  if (contactDialog && contactForm) {
+    bindDialogClose(contactDialog, contactDialog.querySelector('.dlg-close'));
+    const liveEl = document.getElementById('cf-live');
+    const resultEl = document.getElementById('cf-result');
+    const summaryEl = document.getElementById('cf-summary');
+    const mailtoLink = document.getElementById('cf-mailto');
+    const waLink = document.getElementById('cf-wa');
+    const validatedFields = Array.from(contactForm.querySelectorAll('input[data-error], textarea[data-error]'));
+    let lastLiveMsg = '';
+
+    const announceLive = (msg) => {
+      if (!liveEl || !msg) return;
+      let text = msg;
+      if (text === lastLiveMsg) text += '\u00A0';
+      lastLiveMsg = text;
+      liveEl.textContent = text;
+    };
+
+    const getErrorMessage = (field) => {
+      if (field.validity.valueMissing) {
+        if (field.id === 'cf-name') return 'Escribe tu nombre.';
+        if (field.id === 'cf-email') return 'Escribe tu correo electrónico.';
+        if (field.id === 'cf-msg') return 'Cuéntanos brevemente tu equipo y qué necesitas.';
+        return 'Este campo es obligatorio.';
+      }
+      if (field.validity.typeMismatch && field.type === 'email') {
+        return 'Introduce un correo electrónico válido (por ejemplo, nombre@correo.com).';
+      }
+      return field.validationMessage || 'Revisa este campo.';
+    };
+
+    const linkDescribedBy = (field, errId, add) => {
+      const tokens = (field.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+      const has = tokens.includes(errId);
+      if (add && !has) tokens.push(errId);
+      if (!add && has) tokens.splice(tokens.indexOf(errId), 1);
+      if (tokens.length) field.setAttribute('aria-describedby', tokens.join(' '));
+      else field.removeAttribute('aria-describedby');
+    };
+
+    const syncField = (field, { forceShow = false, announce = false } = {}) => {
+      const errId = field.dataset.error;
+      const errEl = errId ? document.getElementById(errId) : null;
+      const valid = field.checkValidity();
+      const userInvalid = field.matches(':user-invalid') || field.classList.contains('user-invalid-fallback');
+      const showError = !valid && (forceShow || userInvalid);
+      if (showError) {
+        field.classList.add('user-invalid-fallback');
+        field.setAttribute('aria-invalid', 'true');
+        const msg = getErrorMessage(field);
+        if (errEl) {
+          const span = errEl.querySelector('span:last-child');
+          if (span) span.textContent = msg;
+          errEl.hidden = false;
+          linkDescribedBy(field, errId, true);
+        }
+        if (announce) announceLive(msg);
+      } else {
+        field.classList.remove('user-invalid-fallback');
+        field.setAttribute('aria-invalid', 'false');
+        if (errEl) {
+          errEl.hidden = true;
+          linkDescribedBy(field, errId, false);
+        }
+      }
+      return valid;
+    };
+
+    document.addEventListener('click', (e) => {
+      const trigger = e.target.closest('[data-open-contact]');
+      if (!trigger) return;
+      e.preventDefault();
+      contactDialog.removeAttribute('data-closing');
+      const topic = trigger.dataset.contactTopic;
+      if (topic) {
+        const radio = contactForm.querySelector(`input[name="motivo"][value="${CSS.escape(topic)}"]`);
+        if (radio) radio.checked = true;
+      }
+      contactDialog.showModal();
+    });
+
+    for (const field of validatedFields) {
+      field.addEventListener('blur', () => syncField(field, { forceShow: true, announce: true }));
+      field.addEventListener('input', () => {
+        if (resultEl && !resultEl.hidden) resultEl.hidden = true;
+        if (field.getAttribute('aria-invalid') === 'true' || field.validity.valid) {
+          syncField(field, { forceShow: field.getAttribute('aria-invalid') === 'true' });
+        }
+      });
+    }
+
+    contactForm.addEventListener('change', () => {
+      if (resultEl && !resultEl.hidden) resultEl.hidden = true;
+    });
+
+    contactForm.addEventListener('reset', () => {
+      window.setTimeout(() => {
+        for (const field of validatedFields) syncField(field, { forceShow: false });
+        if (resultEl) resultEl.hidden = true;
+        if (liveEl) liveEl.textContent = '';
+      }, 0);
+    });
+
+    contactForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      let firstInvalid = null;
+      for (const field of validatedFields) {
+        const ok = syncField(field, { forceShow: true });
+        if (!ok && !firstInvalid) firstInvalid = field;
+      }
+      if (firstInvalid) {
+        firstInvalid.focus();
+        announceLive(getErrorMessage(firstInvalid));
+        return;
+      }
+      const data = new FormData(contactForm);
+      const nombre = String(data.get('nombre') || '').trim();
+      const email = String(data.get('email') || '').trim();
+      const tel = String(data.get('telefono') || '').trim();
+      const motivo = String(data.get('motivo') || 'Consulta').trim();
+      const msg = String(data.get('mensaje') || '').trim();
+
+      const lines = [
+        `Motivo: ${motivo}`,
+        `Nombre: ${nombre}`,
+        `Correo: ${email}`,
+        ...(tel ? [`Teléfono: ${tel}`] : []),
+        '',
+        'Detalle:',
+        msg,
+      ];
+      const summaryText = lines.join('\n');
+      if (summaryEl) summaryEl.textContent = summaryText;
+
+      const mail = contactForm.dataset.mail || 'info@ventareparacionpc.es';
+      const waBase = contactForm.dataset.wa || 'https://wa.me/34622229795';
+      if (mailtoLink) {
+        mailtoLink.href = `mailto:${mail}?subject=${encodeURIComponent(`Consulta VRPC: ${motivo}`)}&body=${encodeURIComponent(summaryText)}`;
+      }
+      if (waLink) {
+        waLink.href = `${waBase}?text=${encodeURIComponent(summaryText)}`;
+      }
+      if (resultEl) {
+        resultEl.hidden = false;
+        resultEl.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'nearest' });
+      }
+      announceLive('Consulta lista para enviar por correo, WhatsApp o copiar.');
+    });
+  }
+
+  // ---------- 11. Botones de copiar (Invoker Commands + fallback) ----------
+  const copyTimers = new WeakMap();
+  let lastCopyMsg = '';
+
+  const reportCopy = (button, ok) => {
+    const tip = button.nextElementSibling;
+    clearTimeout(copyTimers.get(button));
+    button.removeAttribute('data-copied');
+    button.removeAttribute('data-failed');
+    let message = ok ? 'Copiado' : 'No se pudo copiar';
+    if (message === lastCopyMsg) message += '\u00A0';
+    lastCopyMsg = message;
+    if (tip) tip.textContent = '';
+    void button.offsetWidth;
+    button.setAttribute(ok ? 'data-copied' : 'data-failed', '');
+    if (tip) requestAnimationFrame(() => { tip.textContent = message; });
+    copyTimers.set(button, window.setTimeout(() => {
+      button.removeAttribute('data-copied');
+      button.removeAttribute('data-failed');
+      if (tip) tip.textContent = '';
+    }, 2000));
+  };
+
+  const copyTarget = async (button, target) => {
+    if (!target) return;
+    const text = target.matches('input, textarea') ? target.value : target.innerText.trim();
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      reportCopy(button, true);
+    } catch {
+      reportCopy(button, false);
+    }
+  };
+
+  document.addEventListener('command', (event) => {
+    if (event.command?.startsWith('--copy')) copyTarget(event.source, event.target);
+  }, true);
+
+  if (!('CommandEvent' in window)) {
+    document.addEventListener('click', (event) => {
+      if (event.defaultPrevented) return;
+      const button = event.target.closest('button[command^="--copy"]');
+      if (!button) return;
+      const target = document.getElementById(button.getAttribute('commandfor'));
+      if (target) copyTarget(button, target);
+    });
+  }
+
+  // ---------- 12. Comparador interactivo Antes / Después (<input type="range">) ----------
+  document.querySelectorAll('[data-ba-compare]').forEach((cmp) => {
+    const range = cmp.querySelector('.ba-range');
+    if (!range) return;
+    const syncCompare = () => {
+      const val = Number(range.value);
+      cmp.style.setProperty('--pos', `${val}%`);
+      cmp.style.setProperty('--p', String(val / 100));
+      range.style.setProperty('--attr-min', range.min || '0');
+      range.style.setProperty('--attr-max', range.max || '100');
+      range.style.setProperty('--control-value', String(val));
+      range.setAttribute('aria-valuetext', `${val} % después, ${100 - val} % antes`);
+    };
+    syncCompare();
+    range.addEventListener('input', syncCompare);
+  });
+})();
